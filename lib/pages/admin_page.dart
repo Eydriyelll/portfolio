@@ -168,6 +168,7 @@ class _AdminShellState extends State<_AdminShell> {
     'Skills',
     'Certs',
     'Projects',
+    'Designs',
     'Hobbies',
     'Reviews',
     'FAQs',
@@ -179,6 +180,7 @@ class _AdminShellState extends State<_AdminShell> {
     Icons.bolt_outlined,
     Icons.workspace_premium_outlined,
     Icons.code_outlined,
+    Icons.design_services_outlined,
     Icons.favorite_outline,
     Icons.star_outline,
     Icons.quiz_outlined,
@@ -266,10 +268,11 @@ class _AdminShellState extends State<_AdminShell> {
             2 => const _SkillsTab(),
             3 => const _CertsTab(),
             4 => const _ProjectsTab(),
-            5 => const _HobbiesTab(),
-            6 => const _ReviewsTab(),
-            7 => const _FaqsTab(),
-            8 => const _ContactTab(),
+            5 => const _DesignsTab(),
+            6 => const _HobbiesTab(),
+            7 => const _ReviewsTab(),
+            8 => const _FaqsTab(),
+            9 => const _ContactTab(),
             _ => const SizedBox(),
           }),
         ]),
@@ -1128,6 +1131,189 @@ class _ProjectsTabState extends State<_ProjectsTab> {
                                     false;
                                 if (ok) {
                                   await FirebaseService.removeProject(p.docId!);
+                                  _snack('Removed.');
+                                }
+                              },
+                            ))
+                        .toList());
+              }),
+          const SizedBox(height: 60),
+        ]));
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// DESIGNS TAB
+// ═══════════════════════════════════════════════════════
+class _DesignsTab extends StatefulWidget {
+  const _DesignsTab();
+  @override
+  State<_DesignsTab> createState() => _DesignsTabState();
+}
+
+class _DesignsTabState extends State<_DesignsTab> {
+  final _titleCtrl = TextEditingController();
+  String _type = 'Presentation';
+  Uint8List? _pickedBytes;
+  String? _pickedName;
+  bool _uploading = false;
+
+  void _snack(String msg, {bool isError = false}) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(msg, style: const TextStyle(color: AppTheme.white)),
+          backgroundColor: AppTheme.surface,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(4),
+              side: BorderSide(
+                  color:
+                      isError ? const Color(0xFFFF5555) : AppTheme.border))));
+
+  Future<void> _pickFile() async {
+    final allowed =
+        _type == 'Presentation' ? ['pdf'] : ['pdf', 'jpg', 'jpeg', 'png'];
+    final result = await FilePicker.platform.pickFiles(
+        allowMultiple: false,
+        type: FileType.custom,
+        allowedExtensions: allowed,
+        withData: true);
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.single;
+    if (file.bytes == null) {
+      _snack('Unable to read the selected file.', isError: true);
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      _snack('File must be 20MB or smaller.', isError: true);
+      return;
+    }
+    setState(() {
+      _pickedBytes = file.bytes;
+      _pickedName = file.name;
+    });
+  }
+
+  Future<void> _save() async {
+    final title = _titleCtrl.text.trim();
+    if (title.isEmpty) {
+      _snack('Enter a title.', isError: true);
+      return;
+    }
+    if (_pickedBytes == null || _pickedName == null) {
+      _snack('Pick a file first.', isError: true);
+      return;
+    }
+    setState(() => _uploading = true);
+    final mimeType = _pickedName!.toLowerCase().endsWith('.pdf')
+        ? 'application/pdf'
+        : 'image/jpeg';
+    final res = await CloudinaryService.uploadDesignAsset(
+      bytes: _pickedBytes!,
+      fileName: _pickedName!,
+      mimeType: mimeType,
+    );
+    if (!res.success || res.publicId == null || res.url == null) {
+      setState(() => _uploading = false);
+      _snack('Upload failed: ${res.error ?? 'Unknown error'}', isError: true);
+      return;
+    }
+    final publicId = res.publicId!;
+    final thumbnailUrl = mimeType == 'application/pdf'
+        ? CloudinaryService.getPdfThumbnailUrl(publicId)
+        : CloudinaryService.getThumbnailUrl(publicId);
+    final pageCount = mimeType == 'application/pdf' ? (res.pages ?? 1) : 1;
+    final entry = DesignEntry(
+      title: title,
+      type: _type,
+      publicId: publicId,
+      url: res.url!,
+      thumbnailUrl: thumbnailUrl,
+      pageCount: pageCount,
+    );
+    final err = await FirebaseService.addDesign(entry);
+    setState(() {
+      _uploading = false;
+      if (err == null) {
+        _titleCtrl.clear();
+        _pickedBytes = null;
+        _pickedName = null;
+      }
+    });
+    if (err != null) {
+      _snack('Error: $err', isError: true);
+      return;
+    }
+    _snack('Design uploaded!');
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isMobile = MediaQuery.of(context).size.width < 768;
+    return SingleChildScrollView(
+        padding: EdgeInsets.all(isMobile ? 20 : 32),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _SectionTitle(
+              title: 'Upload Designs & Presentations',
+              sub: 'Presentation = PDF only · Graphic = PDF or JPG/PNG'),
+          const SizedBox(height: 16),
+          const _FieldLabel('Title'),
+          _StyledTextField(controller: _titleCtrl, hint: 'My Design Work'),
+          const SizedBox(height: 10),
+          const _FieldLabel('Type'),
+          Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: ['Presentation', 'Graphic']
+                  .map((s) => _ChoiceChip(
+                      label: s,
+                      selected: _type == s,
+                      onTap: () => setState(() => _type = s)))
+                  .toList()),
+          const SizedBox(height: 16),
+          const _FieldLabel('Asset'),
+          _DropZone(onTap: _uploading ? null : _pickFile),
+          if (_pickedName != null) ...[
+            const SizedBox(height: 10),
+            Text('Selected: $_pickedName',
+                style: const TextStyle(color: AppTheme.greyDark)),
+          ],
+          const SizedBox(height: 20),
+          _SaveButton(
+              label: 'Upload Design',
+              loading: _uploading,
+              onTap: _uploading ? null : _save),
+          const SizedBox(height: 40),
+          const _SectionTitle(
+              title: 'All Design Work',
+              sub: 'Tap remove to delete any uploaded design'),
+          const SizedBox(height: 16),
+          StreamBuilder<List<DesignEntry>>(
+              stream: FirebaseService.designsStream(),
+              builder: (_, snap) {
+                final items = snap.data ?? [];
+                if (items.isEmpty)
+                  return const _EmptyBox(label: 'No designs yet');
+                return Column(
+                    children: items
+                        .map((d) => _EditableRow(
+                              label: d.title,
+                              sublabel:
+                                  '${d.type} · ${d.pageCount} page${d.pageCount == 1 ? '' : 's'}',
+                              onEdit: () {},
+                              onDelete: () async {
+                                final ok = await showDialog<bool>(
+                                        context: context,
+                                        builder: (_) => _ConfirmDialog(
+                                            message: 'Remove "${d.title}"?')) ??
+                                    false;
+                                if (ok) {
+                                  await FirebaseService.removeDesign(d.docId!);
                                   _snack('Removed.');
                                 }
                               },

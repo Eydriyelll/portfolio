@@ -153,6 +153,40 @@ class FirebaseService {
     }
   }
 
+  // DESIGN + PRESENTATIONS
+  static Stream<List<DesignEntry>> designsStream() => _db
+      .collection('designs')
+      .orderBy('createdAt', descending: true)
+      .snapshots()
+      .map((s) => s.docs.map(DesignEntry.fromDoc).toList());
+
+  static Future<String?> addDesign(DesignEntry d) async {
+    try {
+      await _db.collection('designs').add(d.toMap());
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  static Future<String?> updateDesign(String id, DesignEntry d) async {
+    try {
+      await _db.collection('designs').doc(id).update(d.toMap());
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  static Future<String?> removeDesign(String id) async {
+    try {
+      await _db.collection('designs').doc(id).delete();
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
   // HOBBIES
   static Stream<List<HobbyEntry>> hobbiesStream() => _db
       .collection('hobbies')
@@ -412,6 +446,54 @@ class ProjectEntry {
         'status': status,
         'tags': tags,
         'createdAt': FieldValue.serverTimestamp()
+      };
+}
+
+class DesignEntry {
+  final String? docId;
+  final String title;
+  final String type;
+  final String publicId;
+  final String url;
+  final String thumbnailUrl;
+  final int pageCount;
+  final DateTime? createdAt;
+
+  DesignEntry({
+    this.docId,
+    required this.title,
+    required this.type,
+    required this.publicId,
+    required this.url,
+    required this.thumbnailUrl,
+    this.pageCount = 1,
+    this.createdAt,
+  });
+
+  factory DesignEntry.fromDoc(DocumentSnapshot d) {
+    final m = d.data() as Map<String, dynamic>;
+    return DesignEntry(
+      docId: d.id,
+      title: m['title'] ?? '',
+      type: m['type'] ?? 'Graphic',
+      publicId: m['publicId'] ?? '',
+      url: m['url'] ?? '',
+      thumbnailUrl: m['thumbnailUrl'] ?? '',
+      pageCount: (m['pageCount'] ?? 1).toInt(),
+      createdAt: (m['createdAt'] as Timestamp?)?.toDate(),
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        'title': title,
+        'type': type,
+        'publicId': publicId,
+        'url': url,
+        'thumbnailUrl': thumbnailUrl,
+        'pageCount': pageCount,
+        'createdAt': createdAt != null
+            ? Timestamp.fromDate(createdAt!)
+            : FieldValue.serverTimestamp(),
       };
 }
 

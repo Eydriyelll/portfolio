@@ -12,12 +12,21 @@ class CloudinaryService {
   static const String profileFolder = 'portfolio/profile';
   static const String certFolder = 'portfolio-certs';
   static const String certUploadPreset = 'portfolio_certs';
+  static const String designsFolder = 'presentations_graphics';
 
-  static String get uploadUrl =>
+  static String get imageUploadUrl =>
       'https://api.cloudinary.com/v1_1/$cloudName/image/upload';
+  static String get uploadUrl =>
+      'https://api.cloudinary.com/v1_1/$cloudName/upload';
 
   static String getThumbnailUrl(String publicId, {int width = 600}) =>
       'https://res.cloudinary.com/$cloudName/image/upload/w_$width,c_limit,q_auto/$publicId';
+
+  static String getPdfThumbnailUrl(String publicId, {int width = 600}) =>
+      'https://res.cloudinary.com/$cloudName/image/upload/w_$width,c_limit,q_auto,f_auto,pg_1/$publicId.pdf';
+
+  static String getPdfPageUrl(String publicId, int page, {int width = 1200}) =>
+      'https://res.cloudinary.com/$cloudName/image/upload/w_$width,c_limit,q_auto,f_auto,pg_$page/$publicId.pdf';
 
   static String getOriginalUrl(String publicId) =>
       'https://res.cloudinary.com/$cloudName/image/upload/$publicId';
@@ -29,7 +38,7 @@ class CloudinaryService {
     required String mimeType,
   }) async {
     try {
-      final request = http.MultipartRequest('POST', Uri.parse(uploadUrl));
+      final request = http.MultipartRequest('POST', Uri.parse(imageUploadUrl));
       request.fields['upload_preset'] = uploadPreset;
       request.fields['folder'] = folder;
       request.fields['resource_type'] = 'image';
@@ -67,13 +76,54 @@ class CloudinaryService {
     }
   }
 
+  /// Upload design or presentation asset
+  static Future<CloudinaryUploadResult> uploadDesignAsset({
+    required Uint8List bytes,
+    required String fileName,
+    required String mimeType,
+  }) async {
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse(uploadUrl));
+      request.fields['upload_preset'] = uploadPreset;
+      request.fields['folder'] = designsFolder;
+      request.fields['resource_type'] =
+          mimeType == 'application/pdf' ? 'auto' : 'image';
+      request.files
+          .add(http.MultipartFile.fromBytes('file', bytes, filename: fileName));
+      final streamed =
+          await request.send().timeout(const Duration(seconds: 30));
+      final response = await http.Response.fromStream(streamed)
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode != 200) {
+        String msg = 'Upload failed (${response.statusCode})';
+        try {
+          msg = jsonDecode(response.body)['error']?['message'] ?? msg;
+        } catch (_) {}
+        return CloudinaryUploadResult(success: false, error: msg);
+      }
+      final data = jsonDecode(response.body);
+      final publicId = data['public_id'] as String;
+      final url = data['secure_url'] as String;
+      return CloudinaryUploadResult(
+        success: true,
+        url: url,
+        publicId: publicId,
+        pages: (data['pages'] as num?)?.toInt(),
+      );
+    } on TimeoutException {
+      return CloudinaryUploadResult(success: false, error: 'Upload timed out.');
+    } catch (e) {
+      return CloudinaryUploadResult(success: false, error: e.toString());
+    }
+  }
+
   /// Upload profile photo → portfolio/profile folder
   static Future<CloudinaryUploadResult> uploadProfilePhoto({
     required Uint8List bytes,
     required String fileName,
   }) async {
     try {
-      final request = http.MultipartRequest('POST', Uri.parse(uploadUrl));
+      final request = http.MultipartRequest('POST', Uri.parse(imageUploadUrl));
       request.fields['upload_preset'] = profileUploadPreset;
       request.fields['folder'] = profileFolder;
       request.fields['resource_type'] = 'image';
@@ -108,7 +158,7 @@ class CloudinaryService {
     required String fileName,
   }) async {
     try {
-      final request = http.MultipartRequest('POST', Uri.parse(uploadUrl));
+      final request = http.MultipartRequest('POST', Uri.parse(imageUploadUrl));
       request.fields['upload_preset'] = certUploadPreset;
       request.fields['folder'] = certFolder;
       request.fields['resource_type'] = 'image';
@@ -145,6 +195,7 @@ class CloudinaryService {
 class CloudinaryUploadResult {
   final bool success;
   final String? url, publicId, error;
+  final int? pages;
   CloudinaryUploadResult(
-      {required this.success, this.url, this.publicId, this.error});
+      {required this.success, this.url, this.publicId, this.error, this.pages});
 }

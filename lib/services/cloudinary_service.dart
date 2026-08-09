@@ -12,7 +12,7 @@ class CloudinaryService {
   static const String profileFolder = 'portfolio/profile';
   static const String certFolder = 'portfolio-certs';
   static const String certUploadPreset = 'portfolio_certs';
-  static const String designsFolder = 'presentations_graphics';
+  static const String designsFolder = 'portfolio/presentations_graphics';
 
   static String get imageUploadUrl =>
       'https://api.cloudinary.com/v1_1/$cloudName/image/upload';

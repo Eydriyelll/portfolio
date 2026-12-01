@@ -1,53 +1,63 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../theme/app_theme.dart';
+import '../services/firebase_service.dart';
 import '../widgets/animated_page_wrapper.dart';
 import '../widgets/portfolio_icons.dart';
+import '../widgets/portfolio_layout.dart';
 
 class HobbiesPage extends StatelessWidget {
   const HobbiesPage({super.key});
 
-  static const List<Map<String, dynamic>> _hobbies = [
-    {'name': 'Music', 'desc': 'A constant companion — discovering tracks and getting lost in sound.'},
-    {'name': 'Bass Guitar', 'desc': 'Holding down the low end. Groove, rhythm, feel.'},
-    {'name': 'Working Out', 'desc': 'Discipline in the gym mirrors discipline in code.'},
-    {'name': 'Sports', 'desc': 'Competitive at heart. Sports keep me sharp and grounded.'},
-    {'name': 'Reading', 'desc': 'Tech, fiction, or philosophy — always reading something.'},
-    {'name': 'Gaming', 'desc': 'Games are interactive art — storytelling and strategy.'},
-    {'name': 'Studying', 'desc': 'Always chasing the next concept, skill, or rabbit hole.'},
-    {'name': 'Photography', 'desc': 'Capturing light and moments — my second visual language.'},
-  ];
-
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
     final w = MediaQuery.of(context).size.width;
-    final cols = isMobile ? 2 : (w < 1100 ? 3 : 4);
+    final cols = w < 480
+        ? 1
+        : PortfolioLayout.cards(context,
+            phoneSpan: 2, tabletSpan: 4, desktopSpan: 4);
 
     return AnimatedPageWrapper(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(
-          horizontal: isMobile ? 28 : 80, vertical: 64,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SectionHeading(label: 'HOBBIES', title: 'Beyond\nthe screen.'),
-            const SizedBox(height: 56),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                mainAxisSpacing: 12, crossAxisSpacing: 12,
-                childAspectRatio: isMobile ? 0.88 : 1.0,
-              ),
-              itemCount: _hobbies.length,
-              itemBuilder: (_, i) => _HobbyCard(hobby: _hobbies[i], index: i),
+      child: StreamBuilder<List<HobbyEntry>>(
+        stream: FirebaseService.hobbiesStream(),
+        builder: (context, snap) {
+          if (snap.hasError) return const ContentState(error: true);
+          if (!snap.hasData) return const PageSkeleton();
+          final hobbies = snap.data!;
+          return SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: PortfolioLayout.margin(context),
+              vertical: 64,
             ),
-            const SizedBox(height: 80),
-          ],
-        ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionHeading(
+                    label: 'HOBBIES', title: 'Beyond\nthe screen.'),
+                const SizedBox(height: 56),
+                if (hobbies.isEmpty)
+                  const ContentState()
+                else
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: cols,
+                      mainAxisSpacing: PortfolioLayout.gutter(context),
+                      crossAxisSpacing: PortfolioLayout.gutter(context),
+                      childAspectRatio: w < 480 ? 1.65 : 0.95,
+                    ),
+                    itemCount: hobbies.length,
+                    itemBuilder: (_, i) => _HobbyCard(hobby: {
+                      'name': hobbies[i].name,
+                      'desc': hobbies[i].desc
+                    }, index: i),
+                  ),
+                const SizedBox(height: 80),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -72,50 +82,64 @@ class _HobbyCardState extends State<_HobbyCard> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: PortfolioLayout.motion(context),
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.all(22),
         transform: Matrix4.translationValues(0, _hovered ? -4 : 0, 0),
         decoration: BoxDecoration(
           color: _hovered ? AppTheme.card : AppTheme.surface,
-          border: Border.all(
-              color: _hovered ? AppTheme.greyDark : AppTheme.border),
-          borderRadius: BorderRadius.circular(4),
-          boxShadow: _hovered ? [BoxShadow(
-            color: Colors.black.withOpacity(0.3),
-            blurRadius: 12, offset: const Offset(0, 6),
-          )] : [],
+          border:
+              Border.all(color: _hovered ? AppTheme.greyDark : AppTheme.border),
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: _hovered
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.3),
+                    blurRadius: 12,
+                    offset: const Offset(0, 6),
+                  )
+                ]
+              : [],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Vector icon badge
             AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 40, height: 40,
+              duration: PortfolioLayout.motion(context),
+              curve: Curves.easeOutCubic,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: _hovered
-                    ? AppTheme.greyDark
-                    : AppTheme.border,
+                color: _hovered ? AppTheme.greyDark : AppTheme.border,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(icon, size: 20,
-                  color: _hovered ? AppTheme.white : AppTheme.grey),
+              child: Icon(icon,
+                  size: 20, color: _hovered ? AppTheme.white : AppTheme.grey),
             ),
             const Spacer(),
-            Text(widget.hobby['name'] as String, style: const TextStyle(
-              fontFamily: 'SpaceGrotesk', fontSize: 16,
-              fontWeight: FontWeight.w600, color: AppTheme.white,
-            )),
+            Text(widget.hobby['name'] as String,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.white,
+                )),
             const SizedBox(height: 6),
-            Text(widget.hobby['desc'] as String, style: const TextStyle(
-              fontSize: 12, color: AppTheme.grey, height: 1.5,
-            ), maxLines: 3, overflow: TextOverflow.ellipsis),
+            Text(widget.hobby['desc'] as String,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.grey,
+                  height: 1.5,
+                ),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis),
           ],
         ),
       ),
-    ).animate()
-        .fadeIn(delay: Duration(milliseconds: 60 * widget.index), duration: 500.ms)
+    )
+        .animate()
+        .fadeIn(
+            delay: Duration(milliseconds: 60 * widget.index), duration: 500.ms)
         .slideY(begin: 0.12, end: 0, curve: Curves.easeOutCubic);
   }
 }

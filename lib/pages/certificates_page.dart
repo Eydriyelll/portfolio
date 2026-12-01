@@ -4,22 +4,21 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../theme/app_theme.dart';
 import '../services/firebase_service.dart';
 import '../widgets/animated_page_wrapper.dart';
+import '../widgets/portfolio_layout.dart';
 
 class CertificatesPage extends StatelessWidget {
   const CertificatesPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
-
     return AnimatedPageWrapper(
       child: StreamBuilder<List<CertEntry>>(
         stream: FirebaseService.certsStream(),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(
-                color: AppTheme.white, strokeWidth: 1));
+            return const PageSkeleton();
           }
+          if (snap.hasError) return const ContentState(error: true);
           final certs = snap.data ?? [];
 
           // Group by issuer
@@ -30,7 +29,8 @@ class CertificatesPage extends StatelessWidget {
 
           return SingleChildScrollView(
             padding: EdgeInsets.symmetric(
-              horizontal: isMobile ? 28 : 80, vertical: 64,
+              horizontal: PortfolioLayout.margin(context),
+              vertical: 64,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,14 +44,14 @@ class CertificatesPage extends StatelessWidget {
                   certs.any((c) => c.hasImage)
                       ? 'Click any certificate with a preview to view it.'
                       : '',
-                  style: const TextStyle(fontSize: 13, color: AppTheme.greyDark),
+                  style:
+                      const TextStyle(fontSize: 13, color: AppTheme.greyDark),
                 ),
                 const SizedBox(height: 48),
-
                 if (certs.isEmpty)
                   const Center(
-                    child: Text('No certificates added yet.',
-                        style: TextStyle(color: AppTheme.greyDark)))
+                      child: Text('No certificates added yet.',
+                          style: TextStyle(color: AppTheme.greyDark)))
                 else
                   ...grouped.entries.toList().asMap().entries.map((outer) {
                     final gi = outer.key;
@@ -70,21 +70,24 @@ class CertificatesPage extends StatelessWidget {
                             ),
                             child: Text(entry.key.toUpperCase(),
                                 style: const TextStyle(
-                                  fontSize: 10, fontWeight: FontWeight.w700,
-                                  color: AppTheme.grey, letterSpacing: 2,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.grey,
+                                  letterSpacing: 2,
                                 )),
                           ).animate().fadeIn(
-                            delay: Duration(milliseconds: gi * 100),
-                            duration: 500.ms),
+                              delay: Duration(milliseconds: gi * 100),
+                              duration: 500.ms),
                           const SizedBox(width: 14),
-                          const Expanded(child: Divider(color: AppTheme.border)),
+                          const Expanded(
+                              child: Divider(color: AppTheme.border)),
                         ]),
                         const SizedBox(height: 20),
                         ...entry.value.asMap().entries.map((e) => _CertCard(
-                          cert: e.value,
-                          delay: Duration(
-                              milliseconds: (gi * 100) + (e.key * 60)),
-                        )),
+                              cert: e.value,
+                              delay: Duration(
+                                  milliseconds: (gi * 100) + (e.key * 60)),
+                            )),
                         const SizedBox(height: 40),
                       ],
                     );
@@ -114,7 +117,7 @@ class _CertCardState extends State<_CertCard> {
   void _openViewer() {
     showDialog(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.97),
+      barrierColor: Colors.black.withValues(alpha: 0.97),
       builder: (_) => _CertViewer(cert: widget.cert),
     );
   }
@@ -130,74 +133,84 @@ class _CertCardState extends State<_CertCard> {
       child: GestureDetector(
         onTap: clickable ? _openViewer : null,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: PortfolioLayout.motion(context),
           curve: Curves.easeOutCubic,
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          transform: Matrix4.translationValues(
-              0, _hovered && clickable ? -2 : 0, 0),
+          transform:
+              Matrix4.translationValues(0, _hovered && clickable ? -2 : 0, 0),
           decoration: BoxDecoration(
             color: _hovered && clickable ? AppTheme.card : AppTheme.surface,
             border: Border.all(
-              color: _hovered && clickable
-                  ? AppTheme.greyDark : AppTheme.border,
+              color:
+                  _hovered && clickable ? AppTheme.greyDark : AppTheme.border,
             ),
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(14),
             boxShadow: _hovered && clickable
-                ? [BoxShadow(color: Colors.black.withOpacity(0.2),
-                    blurRadius: 8, offset: const Offset(0, 3))]
+                ? [
+                    BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.2),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3))
+                  ]
                 : [],
           ),
           child: Row(children: [
             // Icon
             Container(
-              width: 34, height: 34,
+              width: 34,
+              height: 34,
               decoration: BoxDecoration(
-                color: clickable && _hovered
-                    ? AppTheme.greyDark : AppTheme.border,
-                borderRadius: BorderRadius.circular(4),
+                color:
+                    clickable && _hovered ? AppTheme.greyDark : AppTheme.border,
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(
                 clickable
                     ? Icons.image_outlined
                     : Icons.workspace_premium_outlined,
                 size: 16,
-                color: clickable && _hovered
-                    ? AppTheme.white : AppTheme.grey,
+                color: clickable && _hovered ? AppTheme.white : AppTheme.grey,
               ),
             ),
             const SizedBox(width: 16),
 
             // Name
             Expanded(
-              child: Text(widget.cert.name, style: const TextStyle(
-                fontFamily: 'SpaceGrotesk', fontSize: 14,
-                fontWeight: FontWeight.w500, color: AppTheme.white,
-              )),
+              child: Text(widget.cert.name,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.white,
+                  )),
             ),
 
             // View badge
             if (clickable)
               AnimatedOpacity(
                 opacity: _hovered ? 1 : 0.5,
-                duration: const Duration(milliseconds: 200),
+                duration: PortfolioLayout.motion(context),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     border: Border.all(color: AppTheme.greyDark),
                     borderRadius: BorderRadius.circular(2),
                   ),
-                  child: const Text('View', style: TextStyle(
-                    fontSize: 10, color: AppTheme.grey,
-                    fontWeight: FontWeight.w600, letterSpacing: 1,
-                  )),
+                  child: const Text('View',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: AppTheme.grey,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 1,
+                      )),
                 ),
               ),
           ]),
         ),
       ),
-    ).animate()
+    )
+        .animate()
         .fadeIn(delay: widget.delay, duration: 400.ms)
         .slideX(begin: 0.05, end: 0, curve: Curves.easeOutCubic);
   }
@@ -214,11 +227,10 @@ class _CertViewer extends StatefulWidget {
 
 class _CertViewerState extends State<_CertViewer> {
   bool _imageLoaded = false;
-  bool _imageError = false;
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -227,7 +239,7 @@ class _CertViewerState extends State<_CertViewer> {
           // Dismiss on tap background
           GestureDetector(
             onTap: () => Navigator.pop(context),
-            child: Container(color: Colors.black.withOpacity(0.96)),
+            child: Container(color: Colors.black.withValues(alpha: 0.96)),
           ),
 
           // Center content
@@ -245,7 +257,7 @@ class _CertViewerState extends State<_CertViewer> {
                     // Image
                     Flexible(
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(14),
                         child: InteractiveViewer(
                           minScale: 0.5,
                           maxScale: 4.0,
@@ -255,18 +267,22 @@ class _CertViewerState extends State<_CertViewer> {
                             fadeInDuration: const Duration(milliseconds: 300),
                             imageBuilder: (_, imageProvider) {
                               if (!_imageLoaded) {
-                                WidgetsBinding.instance.addPostFrameCallback((_) {
-                                  if (mounted) setState(() => _imageLoaded = true);
+                                WidgetsBinding.instance
+                                    .addPostFrameCallback((_) {
+                                  if (mounted) {
+                                    setState(() => _imageLoaded = true);
+                                  }
                                 });
                               }
-                              return Image(image: imageProvider, fit: BoxFit.contain);
+                              return Image(
+                                  image: imageProvider, fit: BoxFit.contain);
                             },
                             placeholder: (_, __) => Container(
                               width: double.infinity,
                               height: isMobile ? 300 : 500,
                               decoration: BoxDecoration(
                                 color: AppTheme.surface,
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(14),
                                 border: Border.all(color: AppTheme.border),
                               ),
                               child: const Column(
@@ -286,7 +302,7 @@ class _CertViewerState extends State<_CertViewer> {
                               height: isMobile ? 200 : 300,
                               decoration: BoxDecoration(
                                 color: AppTheme.surface,
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(14),
                                 border: Border.all(color: AppTheme.border),
                               ),
                               child: Column(
@@ -320,7 +336,7 @@ class _CertViewerState extends State<_CertViewer> {
                           horizontal: 20, vertical: 12),
                       decoration: BoxDecoration(
                         color: AppTheme.surface,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: AppTheme.border),
                       ),
                       child: Row(
@@ -332,7 +348,7 @@ class _CertViewerState extends State<_CertViewer> {
                           Flexible(
                             child: Text(widget.cert.name,
                                 style: const TextStyle(
-                                  fontFamily: 'SpaceGrotesk', fontSize: 13,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                   color: AppTheme.white,
                                 )),
@@ -347,7 +363,8 @@ class _CertViewerState extends State<_CertViewer> {
                             ),
                             child: Text(widget.cert.issuer,
                                 style: const TextStyle(
-                                  fontSize: 10, color: AppTheme.grey,
+                                  fontSize: 10,
+                                  color: AppTheme.grey,
                                   letterSpacing: 1,
                                   fontWeight: FontWeight.w600,
                                 )),
@@ -363,7 +380,8 @@ class _CertViewerState extends State<_CertViewer> {
 
           // Close button
           Positioned(
-            top: 16, right: 16,
+            top: 16,
+            right: 16,
             child: GestureDetector(
               onTap: () => Navigator.pop(context),
               child: Container(
@@ -371,10 +389,9 @@ class _CertViewerState extends State<_CertViewer> {
                 decoration: BoxDecoration(
                   color: AppTheme.surface,
                   border: Border.all(color: AppTheme.border),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(Icons.close,
-                    color: AppTheme.white, size: 18),
+                child: const Icon(Icons.close, color: AppTheme.white, size: 18),
               ),
             ),
           ),

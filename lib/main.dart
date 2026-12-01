@@ -13,10 +13,14 @@ import 'pages/hobbies_page.dart';
 import 'pages/contact_page.dart';
 import 'pages/faqs_page.dart';
 import 'pages/admin_page.dart';
+import 'pages/rates_page.dart';
 import 'widgets/scaffold_with_sidebar.dart';
+import 'widgets/web_extras.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  usePathUrlStrategy();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
@@ -25,8 +29,11 @@ void main() async {
 
 final _router = GoRouter(
   initialLocation: '/',
+  errorBuilder: (context, state) => const NotFoundPage(),
+  observers: [PortfolioAnalyticsObserver()],
   routes: [
     ShellRoute(
+      observers: [PortfolioAnalyticsObserver()],
       builder: (context, state, child) => ScaffoldWithSidebar(child: child),
       routes: [
         GoRoute(path: '/', builder: (c, s) => const HomePage()),
@@ -39,7 +46,18 @@ final _router = GoRouter(
             path: '/certificates', builder: (c, s) => const CertificatesPage()),
         GoRoute(path: '/hobbies', builder: (c, s) => const HobbiesPage()),
         GoRoute(path: '/faqs', builder: (c, s) => const FaqsPage()),
-        GoRoute(path: '/contact', builder: (c, s) => const ContactPage()),
+        GoRoute(path: '/rates', builder: (c, s) => const RatesPage()),
+        GoRoute(
+            path: '/contact',
+            builder: (c, s) => ContactPage(
+                key: ValueKey(s.uri.toString()),
+                initialService: s.uri.queryParameters['service'],
+                initialPackage: s.uri.queryParameters['package'])),
+        GoRoute(
+            path: '/privacy',
+            builder: (c, s) => const LegalPage(privacy: true)),
+        GoRoute(
+            path: '/terms', builder: (c, s) => const LegalPage(privacy: false)),
       ],
     ),
     GoRoute(path: '/admin', builder: (c, s) => const AdminPage()),

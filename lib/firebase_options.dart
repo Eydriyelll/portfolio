@@ -16,7 +16,8 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyDXoqeGbNrBA3fRtCx8QV2L94j_E_VJgpU',
+    apiKey: String.fromEnvironment('FIREBASE_WEB_API_KEY',
+        defaultValue: 'AIzaSyDXoqeGbNrBA3fRtCx8QV2L94j_E_VJgpU'),
     authDomain: 'portfolio-b152f.firebaseapp.com',
     projectId: 'portfolio-b152f',
     storageBucket: 'portfolio-b152f.firebasestorage.app',

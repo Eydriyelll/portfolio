@@ -4,89 +4,173 @@
   <base href="/">
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Adriel Lewis L. Araos — Code. Capture. Create. Personal portfolio of a developer and photographer from Santa Rosa, Laguna.">
+  <meta name="description" content="Adriel Lewis L. Araos — Code. Capture. Create.">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <!-- Open Graph -->
   <meta property="og:title" content="Adriel Araos — Portfolio">
   <meta property="og:description" content="Code. Capture. Create.">
   <meta property="og:type" content="website">
-
-  <!-- iOS meta tags -->
+  <meta property="og:url" content="https://adriel-araos-portfolio.vercel.app/">
+  <meta property="og:image" content="https://adriel-araos-portfolio.vercel.app/social-preview.png">
+  <meta property="og:image:alt" content="Adriel Araos portfolio — Code. Capture. Create.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Adriel Araos — Portfolio">
+  <meta name="twitter:description" content="Code. Capture. Create.">
+  <meta name="twitter:image" content="https://adriel-araos-portfolio.vercel.app/social-preview.png">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://adriel-araos-portfolio.vercel.app/">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Adriel Araos">
+  <link rel="icon" type="image/png" href="favicon.png" sizes="32x32">
+  <link rel="icon" type="image/png" href="icons/android-chrome-192x192.png" sizes="192x192">
+  <link rel="icon" type="image/png" href="icons/android-chrome-512x512.png" sizes="512x512">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
   <title>Adriel Araos</title>
   <link rel="manifest" href="manifest.json">
 
+  <!-- EmailJS -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <script>
+    (function() {
+      if (window.emailjs) emailjs.init({ publicKey: "hLBrULwvuQVqGeqlz" });
+    })();
+
+    window.sendContactEmail = function(fromName, fromEmail, service, message) {
+      return emailjs.send("service_18s7gd4", "template_zn5tfic", {
+        from_name: fromName,
+        from_email: fromEmail,
+        service: service,
+        message: message,
+        to_email: "araos.adriel06@gmail.com",
+      });
+    };
+  </script>
+
+  <!-- Public measurement ID; leave empty to disable analytics completely. -->
+  <script>
+    const portfolioGA = "";
+    let portfolioConsent = false;
+    let analyticsLoaded = false;
+    window.portfolioSetConsent = function(accepted) {
+      portfolioConsent = !!accepted;
+      if (!portfolioGA) return;
+      window['ga-disable-' + portfolioGA] = !portfolioConsent;
+      if (!portfolioConsent) {
+        if (window.gtag) gtag('consent', 'update', {analytics_storage: 'denied'});
+        return;
+      }
+      if (!analyticsLoaded) {
+        analyticsLoaded = true;
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function(){dataLayer.push(arguments);};
+        gtag('consent', 'default', {analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied'});
+        const script = document.createElement('script');
+        script.async = true; script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(portfolioGA);
+        document.head.appendChild(script);
+        gtag('js', new Date());
+        gtag('config', portfolioGA, {send_page_view: false});
+      }
+      gtag('consent', 'update', {analytics_storage: 'granted'});
+      window.portfolioTrack(location.pathname);
+    };
+    window.portfolioTrack = function(path) {
+      if (portfolioConsent && analyticsLoaded && !path.startsWith('/admin')) gtag('event','page_view',{page_path:path});
+    };
+    if (location.pathname.startsWith('/admin')) {
+      const m = document.createElement('meta'); m.name='robots'; m.content='noindex,nofollow'; document.head.appendChild(m);
+    }
+    // Keep canonical URLs aligned with the current public path.
+    const publicPaths = ['/', '/about', '/photography', '/projects', '/skills', '/certificates', '/hobbies', '/faqs', '/contact', '/privacy', '/terms'];
+    if (publicPaths.includes(location.pathname)) document.querySelector('link[rel=canonical]').href = location.origin + location.pathname;
+  </script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      background-color: #0a0a0a;
-      overflow: hidden;
-    }
+    body { background: #000; overflow: hidden; }
     #loading {
       position: fixed;
       inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: #0a0a0a;
-      gap: 24px;
+      background: #000 url('graphite.webp') center / cover no-repeat;
+      color: #fff;
+      padding: 16px max(32px, calc((100% - 1200px) / 2));
       z-index: 9999;
-      transition: opacity 0.5s ease;
+      transition: opacity .15s;
+      font-family: system-ui, sans-serif;
+      overflow: auto;
     }
     #loading.hidden { opacity: 0; pointer-events: none; }
-    .loader-name {
-      font-family: 'Courier New', monospace;
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 6px;
-      color: #ffffff;
-    }
-    .loader-bar {
-      width: 120px;
-      height: 1px;
-      background: #1a1a1a;
-      position: relative;
-      overflow: hidden;
-    }
-    .loader-bar::after {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: -100%;
-      width: 100%;
-      height: 100%;
-      background: #ffffff;
-      animation: load 1.2s ease-in-out infinite;
-    }
-    @keyframes load {
-      to { left: 100%; }
-    }
-    .loader-sub {
-      font-family: 'Courier New', monospace;
-      font-size: 10px;
+    .sk-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #303030;
+      height: 60px;
+      font-weight: 800;
       letter-spacing: 3px;
-      color: #404040;
+      margin-bottom: 8px;
+    }
+    .sk-nav span { color: #fe5101; }
+    .sk {
+      background: linear-gradient(100deg, #151515 25%, #2f2f2f 45%, #161616 65%);
+      background-size: 300% 100%;
+      animation: shimmer 1.8s infinite;
+      border: 1px solid #303030;
+      border-radius: 14px;
+    }
+    .sk-hero {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 24px;
+      align-items: center;
+      margin: 12vh auto 8vh;
+      max-width: 1200px;
+    }
+    .sk-text > div { margin-bottom: 16px; height: 20px; }
+    .sk-text .large { height: 68px; width: 80%; }
+    .sk-photo { aspect-ratio: 1; max-width: 260px; width: 100%; border-radius: 50%; justify-self: center; }
+    .sk-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      max-width: 1200px;
+      margin: auto;
+    }
+    .sk-cards div { height: 105px; }
+    @keyframes shimmer { to { background-position: -150% 0; } }
+    @media(max-width:1023px){
+      .sk-hero{grid-template-columns:1fr;margin:5vh auto;gap:24px}
+      .sk-photo{grid-row:1;max-width:150px}
+      .sk-cards{grid-template-columns:1fr 1fr}
+    }
+    @media(max-width:599px){
+      #loading{padding:16px}
+      .sk-cards{gap:16px}
+      .sk{animation:none}
+      .sk-hero{grid-template-columns:1fr;margin:5vh auto;gap:16px}
+      .sk-photo{grid-row:1;max-width:150px}
+      .sk-text .large{height:45px}
+      .sk-cards{grid-template-columns:1fr 1fr}
+      .sk-cards div{height:70px}
+    }
+    @media(prefers-reduced-motion:reduce){
+      .sk{animation:none}
+      #loading{transition:none}
     }
   </style>
 </head>
 <body>
-  <div id="loading">
-    <div class="loader-name">ADRIEL ARAOS</div>
-    <div class="loader-bar"></div>
-    <div class="loader-sub">CODE. CAPTURE. CREATE.</div>
+  <div id="loading" role="status" aria-live="polite" aria-label="Loading portfolio">
+    <div class="sk-nav">ADRIEL<span>.</span><div class="sk" style="width:38%;height:28px"></div></div>
+    <div class="sk-hero" aria-hidden="true"><div class="sk-text"><div class="sk" style="width:26%"></div><div class="sk large"></div><div class="sk large" style="width:63%"></div><div class="sk" style="width:86%"></div><div class="sk" style="width:45%;height:42px"></div></div><div class="sk sk-photo"></div></div>
+    <div class="sk-cards" aria-hidden="true"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
   </div>
-
   <script src="flutter_bootstrap.js" async></script>
   <script>
     window.addEventListener('flutter-first-frame', function () {
       const loader = document.getElementById('loading');
+      if (!loader) return;
       loader.classList.add('hidden');
-      setTimeout(() => loader.remove(), 600);
+      setTimeout(() => loader.remove(), 180);
     });
   </script>
 </body>

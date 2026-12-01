@@ -7,18 +7,24 @@ import '../services/firebase_service.dart';
 import '../services/email_service_stub.dart'
     if (dart.library.js_interop) '../services/email_service.dart';
 import '../widgets/animated_page_wrapper.dart';
+import '../widgets/portfolio_layout.dart';
 
 class ContactPage extends StatelessWidget {
-  const ContactPage({super.key});
+  final String? initialService, initialPackage;
+  const ContactPage({super.key, this.initialService, this.initialPackage});
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
 
     return AnimatedPageWrapper(
       child: StreamBuilder<ContactData>(
         stream: FirebaseService.contactStream(),
         builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting &&
+              !snap.hasData) {
+            return const PageSkeleton();
+          }
           final c = snap.data ?? ContactData();
           final contactItems = [
             {
@@ -60,7 +66,7 @@ class ContactPage extends StatelessWidget {
 
           return SingleChildScrollView(
             padding: EdgeInsets.symmetric(
-                horizontal: isMobile ? 28 : 80, vertical: 64),
+                horizontal: PortfolioLayout.margin(context), vertical: 64),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -70,7 +76,38 @@ class ContactPage extends StatelessWidget {
                   subtitle:
                       'Have a project in mind, or just want to say hi? Reach out anytime.',
                 ),
-                const SizedBox(height: 48),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                    onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (dialogContext) => Dialog(
+                              backgroundColor: AppTheme.surface,
+                              child: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 620),
+                                  child: SingleChildScrollView(
+                                    child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Align(
+                                              alignment: Alignment.centerRight,
+                                              child: IconButton(
+                                                  tooltip: 'Close inquiry',
+                                                  onPressed: () =>
+                                                      Navigator.pop(
+                                                          dialogContext),
+                                                  icon:
+                                                      const Icon(Icons.close))),
+                                          _MessageForm(
+                                              isMobile: true,
+                                              initialService: initialService,
+                                              initialPackage: initialPackage),
+                                        ]),
+                                  )),
+                            )),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Quick inquiry')),
+                const SizedBox(height: 32),
 
                 // Contact info cards
                 isMobile
@@ -84,12 +121,11 @@ class ContactPage extends StatelessWidget {
                     : GridView.builder(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                mainAxisSpacing: 10,
-                                crossAxisSpacing: 10,
-                                childAspectRatio: 3.4),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: PortfolioLayout.gutter(context),
+                            crossAxisSpacing: PortfolioLayout.gutter(context),
+                            childAspectRatio: 3.4),
                         itemCount: contactItems.length,
                         itemBuilder: (_, i) =>
                             _ContactCard(item: contactItems[i], index: i),
@@ -98,10 +134,10 @@ class ContactPage extends StatelessWidget {
                 const SizedBox(height: 56),
 
                 // Divider
-                Row(children: [
-                  const Expanded(child: Divider(color: AppTheme.border)),
+                const Row(children: [
+                  Expanded(child: Divider(color: AppTheme.border)),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: EdgeInsets.symmetric(horizontal: 16),
                     child: Text('OR SEND A MESSAGE',
                         style: TextStyle(
                             fontSize: 10,
@@ -109,12 +145,15 @@ class ContactPage extends StatelessWidget {
                             color: AppTheme.greyDark,
                             letterSpacing: 2)),
                   ),
-                  const Expanded(child: Divider(color: AppTheme.border)),
+                  Expanded(child: Divider(color: AppTheme.border)),
                 ]).animate().fadeIn(delay: 400.ms, duration: 500.ms),
 
                 const SizedBox(height: 40),
 
-                _MessageForm(isMobile: isMobile),
+                _MessageForm(
+                    isMobile: isMobile,
+                    initialService: initialService,
+                    initialPackage: initialPackage),
                 const SizedBox(height: 80),
               ],
             ),
@@ -159,7 +198,7 @@ class _ContactCardState extends State<_ContactCard> {
       child: GestureDetector(
         onTap: hasAction ? _handleTap : null,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: PortfolioLayout.motion(context),
           curve: Curves.easeOutCubic,
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -171,11 +210,11 @@ class _ContactCardState extends State<_ContactCard> {
                 color: _hovered && hasAction
                     ? AppTheme.greyDark
                     : AppTheme.border),
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(14),
             boxShadow: _hovered && hasAction
                 ? [
                     BoxShadow(
-                        color: Colors.black.withOpacity(0.2),
+                        color: Colors.black.withValues(alpha: 0.2),
                         blurRadius: 8,
                         offset: const Offset(0, 3))
                   ]
@@ -187,7 +226,7 @@ class _ContactCardState extends State<_ContactCard> {
                 height: 36,
                 decoration: BoxDecoration(
                     color: AppTheme.border,
-                    borderRadius: BorderRadius.circular(4)),
+                    borderRadius: BorderRadius.circular(14)),
                 child: Icon(widget.item['icon'] as IconData,
                     size: 16,
                     color: _hovered ? AppTheme.white : AppTheme.grey)),
@@ -206,14 +245,11 @@ class _ContactCardState extends State<_ContactCard> {
                   const SizedBox(height: 2),
                   Text(widget.item['value'] as String,
                       style: const TextStyle(
-                          fontFamily: 'SpaceGrotesk',
-                          fontSize: 13,
-                          color: AppTheme.white,
-                          height: 1.4)),
+                          fontSize: 13, color: AppTheme.white, height: 1.4)),
                 ])),
             if (hasAction)
               AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
+                duration: PortfolioLayout.motion(context),
                 child: _copied
                     ? const Icon(Icons.check,
                         key: ValueKey('c'), size: 15, color: Color(0xFF4ADE80))
@@ -239,7 +275,9 @@ class _ContactCardState extends State<_ContactCard> {
 // ─── MESSAGE FORM ─────────────────────────────────────────────────
 class _MessageForm extends StatefulWidget {
   final bool isMobile;
-  const _MessageForm({required this.isMobile});
+  final String? initialService, initialPackage;
+  const _MessageForm(
+      {required this.isMobile, this.initialService, this.initialPackage});
   @override
   State<_MessageForm> createState() => _MessageFormState();
 }
@@ -248,6 +286,7 @@ class _MessageFormState extends State<_MessageForm> {
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _msgCtrl = TextEditingController();
+  final _websiteCtrl = TextEditingController();
   String _service = '';
   bool _sending = false;
   // null = idle, 'ok' = sent, 'err:...' = error
@@ -261,7 +300,24 @@ class _MessageFormState extends State<_MessageForm> {
     'Other',
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    final service = widget.initialService;
+    if (service != null && _services.contains(service)) _service = service;
+    final package = widget.initialPackage?.trim();
+    if (package != null && package.isNotEmpty && package.length <= 100) {
+      _msgCtrl.text =
+          'Hello! I would like to inquire about the $package package.\n\n';
+    }
+  }
+
   Future<void> _send() async {
+    if (_sending) return;
+    if (_websiteCtrl.text.isNotEmpty) {
+      setState(() => _result = 'err:Unable to submit this form.');
+      return;
+    }
     final name = _nameCtrl.text.trim();
     final email = _emailCtrl.text.trim();
     final msg = _msgCtrl.text.trim();
@@ -270,7 +326,7 @@ class _MessageFormState extends State<_MessageForm> {
       setState(() => _result = 'err:Please fill in all required fields.');
       return;
     }
-    if (!email.contains('@') || !email.contains('.')) {
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
       setState(() => _result = 'err:Please enter a valid email address.');
       return;
     }
@@ -311,6 +367,7 @@ class _MessageFormState extends State<_MessageForm> {
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _msgCtrl.dispose();
+    _websiteCtrl.dispose();
     super.dispose();
   }
 
@@ -321,7 +378,7 @@ class _MessageFormState extends State<_MessageForm> {
       decoration: BoxDecoration(
         color: AppTheme.surface,
         border: Border.all(color: AppTheme.border),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // Header
@@ -336,6 +393,15 @@ class _MessageFormState extends State<_MessageForm> {
         ).animate().fadeIn(delay: 500.ms, duration: 500.ms),
         const SizedBox(height: 32),
 
+        // Excluded from focus and accessibility traversal; client-side spam hint only.
+        ExcludeSemantics(
+            child: ExcludeFocus(
+                child: Offstage(
+                    offstage: true,
+                    child: TextField(
+                        controller: _websiteCtrl,
+                        decoration:
+                            const InputDecoration(labelText: 'Website'))))),
         // Name + Email
         widget.isMobile
             ? Column(children: [
@@ -389,17 +455,18 @@ class _MessageFormState extends State<_MessageForm> {
         // Result banner
         if (_result != null) ...[
           AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
+            duration: PortfolioLayout.motion(context),
+            curve: Curves.easeOutCubic,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: _result == 'ok'
-                  ? const Color(0xFF4ADE80).withOpacity(0.08)
-                  : const Color(0xFFFF5555).withOpacity(0.08),
+                  ? const Color(0xFF4ADE80).withValues(alpha: 0.08)
+                  : const Color(0xFFFF5555).withValues(alpha: 0.08),
               border: Border.all(
                   color: _result == 'ok'
-                      ? const Color(0xFF4ADE80).withOpacity(0.4)
-                      : const Color(0xFFFF5555).withOpacity(0.4)),
-              borderRadius: BorderRadius.circular(4),
+                      ? const Color(0xFF4ADE80).withValues(alpha: 0.4)
+                      : const Color(0xFFFF5555).withValues(alpha: 0.4)),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Row(children: [
               Icon(
@@ -431,11 +498,11 @@ class _MessageFormState extends State<_MessageForm> {
         SizedBox(
           width: double.infinity,
           child: Material(
-            color: _sending ? AppTheme.greyDark : AppTheme.white,
-            borderRadius: BorderRadius.circular(4),
+            color: _sending ? AppTheme.card : AppTheme.accent,
+            borderRadius: BorderRadius.circular(14),
             child: InkWell(
               onTap: _sending ? null : _send,
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(14),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 child:
@@ -453,7 +520,6 @@ class _MessageFormState extends State<_MessageForm> {
                   Text(
                     _sending ? 'Sending…' : 'Send Message',
                     style: TextStyle(
-                        fontFamily: 'SpaceGrotesk',
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: _sending ? AppTheme.grey : AppTheme.black),
@@ -504,13 +570,13 @@ class _FormField extends StatelessWidget {
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(color: AppTheme.border)),
             enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(color: AppTheme.border)),
             focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(color: AppTheme.white)),
           ),
         ),
@@ -530,7 +596,7 @@ class _ServiceDropdown extends StatelessWidget {
         decoration: BoxDecoration(
             color: AppTheme.black,
             border: Border.all(color: AppTheme.border),
-            borderRadius: BorderRadius.circular(4)),
+            borderRadius: BorderRadius.circular(14)),
         child: DropdownButtonHideUnderline(
           child: DropdownButton<String>(
             value: value,

@@ -1,6 +1,14 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:go_router/go_router.dart';
+import '../widgets/graphite.dart';
+import '../widgets/animated_page_wrapper.dart';
+import 'education_admin.dart';
+import 'rates_admin.dart';
+import 'admin_security.dart';
+import '../services/admin_config.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -9,7 +17,9 @@ import '../services/cloudinary_service.dart';
 import '../services/firebase_service.dart';
 import '../theme/app_theme.dart';
 
-const String _adminPassword = 'MidnightStar30';
+// A UID is public configuration, not an authorization secret. Firestore rules
+// must independently enforce the same UID before production deployment.
+const _adminUid = adminUid;
 
 // ═══════════════════════════════════════════════════════════════
 // ENTRY
@@ -21,15 +31,25 @@ class AdminPage extends StatefulWidget {
 }
 
 class _AdminPageState extends State<AdminPage> {
-  bool _authenticated = false;
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: AppTheme.black,
-        body: _authenticated
-            ? _AdminShell(
-                onLogout: () => setState(() => _authenticated = false))
-            : _LoginScreen(
-                onSuccess: () => setState(() => _authenticated = true)),
+        body: Graphite(
+            child: StreamBuilder<User?>(
+          stream: FirebaseAuth.instance.authStateChanges(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: PageSkeleton(compact: true));
+            }
+            final authorized =
+                _adminUid.isNotEmpty && snapshot.data?.uid == _adminUid;
+            return authorized
+                ? _AdminShell(onLogout: () {
+                    FirebaseAuth.instance.signOut();
+                  })
+                : const _LoginScreen();
+          },
+        )),
       );
 }
 
@@ -37,117 +57,134 @@ class _AdminPageState extends State<AdminPage> {
 // LOGIN
 // ═══════════════════════════════════════════════════════════════
 class _LoginScreen extends StatefulWidget {
-  final VoidCallback onSuccess;
-  const _LoginScreen({required this.onSuccess});
+  const _LoginScreen();
   @override
   State<_LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<_LoginScreen> {
+  final _email = TextEditingController(text: adminEmail);
   final _ctrl = TextEditingController();
-  bool _obscure = true;
+  final _form = GlobalKey<FormState>();
+  bool _obscure = true, _busy = false;
   String? _error;
-  void _submit() {
-    if (_ctrl.text == _adminPassword) {
-      widget.onSuccess();
-    } else {
-      setState(() => _error = 'Incorrect password.');
-      _ctrl.clear();
+  Future<void> _submit() async {
+    if (_busy || !_form.currentState!.validate()) return;
+    if (_adminUid.isEmpty) {
+      setState(() => _error =
+          'Admin setup required. Set your Firebase UID in admin_config.dart.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: _email.text.trim(), password: _ctrl.text);
+      if (result.user?.uid != _adminUid) {
+        await FirebaseAuth.instance.signOut();
+        if (mounted) setState(() => _error = 'Access denied.');
+      }
+    } on FirebaseAuthException {
+      if (mounted) {
+        setState(() => _error =
+            'Unable to sign in. Check your credentials and Firebase setup.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Unable to sign in. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   void dispose() {
+    _email.dispose();
     _ctrl.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Container(
-          width: 380,
-          padding: const EdgeInsets.all(36),
-          decoration: BoxDecoration(
-              color: AppTheme.surface,
-              border: Border.all(color: AppTheme.border),
-              borderRadius: BorderRadius.circular(4)),
-          child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('ADMIN',
-                    style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.grey,
-                        letterSpacing: 3)),
-                const SizedBox(height: 10),
-                const Text('Portfolio Manager',
-                    style: TextStyle(
-                        fontFamily: 'SpaceGrotesk',
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.white)),
-                const SizedBox(height: 28),
-                TextField(
-                    controller: _ctrl,
-                    obscureText: _obscure,
-                    style: const TextStyle(color: AppTheme.white, fontSize: 14),
-                    onSubmitted: (_) => _submit(),
-                    decoration: InputDecoration(
-                      hintText: 'Password',
-                      hintStyle: const TextStyle(color: AppTheme.greyDark),
-                      filled: true,
-                      fillColor: AppTheme.black,
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(4),
-                          borderSide: const BorderSide(color: AppTheme.border)),
-                      enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(4),
-                          borderSide: const BorderSide(color: AppTheme.border)),
-                      focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(4),
-                          borderSide: const BorderSide(color: AppTheme.white)),
-                      suffixIcon: IconButton(
-                          icon: Icon(
-                              _obscure
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                              color: AppTheme.grey,
-                              size: 18),
-                          onPressed: () =>
-                              setState(() => _obscure = !_obscure)),
-                    )),
-                if (_error != null) ...[
-                  const SizedBox(height: 8),
-                  Text(_error!,
-                      style: const TextStyle(
-                          color: Color(0xFFFF5555), fontSize: 12))
-                ],
-                const SizedBox(height: 16),
-                SizedBox(
-                    width: double.infinity,
-                    child: Material(
-                        color: AppTheme.white,
-                        borderRadius: BorderRadius.circular(4),
-                        child: InkWell(
-                            onTap: _submit,
-                            borderRadius: BorderRadius.circular(4),
-                            child: const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 13),
-                                child: Center(
-                                    child: Text('Enter',
-                                        style: TextStyle(
-                                            fontFamily: 'SpaceGrotesk',
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppTheme.black))))))),
-              ]),
-        )
-            .animate()
-            .fadeIn(duration: 500.ms)
-            .scale(begin: const Offset(0.97, 0.97), end: const Offset(1, 1)),
-      );
+  Widget build(BuildContext context) => SafeArea(
+      child: Center(
+          child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 420),
+                padding: const EdgeInsets.all(28),
+                decoration: BoxDecoration(
+                    color: AppTheme.surface,
+                    border: Border.all(color: AppTheme.border),
+                    borderRadius: BorderRadius.circular(24)),
+                child: Form(
+                    key: _form,
+                    child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.lock_outline,
+                              color: AppTheme.accent, size: 30),
+                          const SizedBox(height: 16),
+                          const Text('PORTFOLIO / ADMIN',
+                              style: TextStyle(
+                                  color: AppTheme.accent,
+                                  fontSize: 12,
+                                  letterSpacing: 2,
+                                  fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 8),
+                          Text('Welcome back.',
+                              style: Theme.of(context).textTheme.displaySmall),
+                          const SizedBox(height: 24),
+                          TextFormField(
+                              controller: _email,
+                              keyboardType: TextInputType.emailAddress,
+                              autofillHints: const [AutofillHints.email],
+                              decoration: const InputDecoration(
+                                  labelText: 'Admin email'),
+                              validator: (v) => v == null || !v.contains('@')
+                                  ? 'Enter your email'
+                                  : null),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                              controller: _ctrl,
+                              obscureText: _obscure,
+                              autofillHints: const [AutofillHints.password],
+                              onFieldSubmitted: (_) => _submit(),
+                              decoration: InputDecoration(
+                                  labelText: 'Password',
+                                  suffixIcon: IconButton(
+                                      tooltip: _obscure
+                                          ? 'Show password'
+                                          : 'Hide password',
+                                      onPressed: () =>
+                                          setState(() => _obscure = !_obscure),
+                                      icon: Icon(_obscure
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined))),
+                              validator: (v) => v == null || v.isEmpty
+                                  ? 'Enter your password'
+                                  : null),
+                          if (_error != null)
+                            Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Text(_error!,
+                                    style: const TextStyle(
+                                        color: Color(0xFFFF7777)))),
+                          const SizedBox(height: 20),
+                          SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                  onPressed: _busy ? null : _submit,
+                                  child:
+                                      Text(_busy ? 'Signing in…' : 'Sign in'))),
+                          TextButton(
+                              onPressed: () => context.go('/'),
+                              child: const Text('Back to portfolio')),
+                        ])),
+              ))));
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -172,7 +209,10 @@ class _AdminShellState extends State<_AdminShell> {
     'Hobbies',
     'Reviews',
     'FAQs',
-    'Contact'
+    'Contact',
+    'Education',
+    'Rates',
+    'Security'
   ];
   final _icons = [
     Icons.photo_library_outlined,
@@ -184,99 +224,112 @@ class _AdminShellState extends State<_AdminShell> {
     Icons.favorite_outline,
     Icons.star_outline,
     Icons.quiz_outlined,
-    Icons.mail_outline
+    Icons.mail_outline,
+    Icons.school_outlined,
+    Icons.price_change_outlined,
+    Icons.lock_outline
   ];
 
+  Widget _content() => switch (_tab) {
+        0 => const _PhotosTab(),
+        1 => const _ProfileTab(),
+        2 => const _SkillsTab(),
+        3 => const _CertsTab(),
+        4 => const _ProjectsTab(),
+        5 => const _DesignsTab(),
+        6 => const _HobbiesTab(),
+        7 => const _ReviewsTab(),
+        8 => const _FaqsTab(),
+        9 => const _ContactTab(),
+        10 => const EducationAdminTab(),
+        11 => const RatesAdminTab(),
+        12 => const AdminSecurityTab(),
+        _ => const SizedBox(),
+      };
+  Widget _nav(int i) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        selected: _tab == i,
+        selectedTileColor: AppTheme.accent.withValues(alpha: .14),
+        selectedColor: AppTheme.accent,
+        leading: Icon(_icons[i], size: 19),
+        title: Text(_tabs[i]),
+        onTap: () => setState(() => _tab = i),
+      ));
   @override
-  Widget build(BuildContext context) => SafeArea(
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.of(context).size.width >= 1024;
+    return SafeArea(
         child: Column(children: [
-          // Top bar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-            decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppTheme.border))),
-            child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('ADMIN',
-                      style: TextStyle(
-                          fontFamily: 'SpaceGrotesk',
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.white)),
-                  Material(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(3),
-                      child: InkWell(
-                          onTap: widget.onLogout,
-                          borderRadius: BorderRadius.circular(3),
-                          child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 7),
-                              decoration: BoxDecoration(
-                                  border: Border.all(color: AppTheme.border),
-                                  borderRadius: BorderRadius.circular(3)),
-                              child: const Text('Logout',
-                                  style: TextStyle(
-                                      fontSize: 12, color: AppTheme.grey))))),
-                ]),
-          ),
-          // Tab bar
-          Container(
-            height: 50,
-            decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppTheme.border))),
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: _tabs.length,
-              itemBuilder: (_, i) => GestureDetector(
-                  onTap: () => setState(() => _tab = i),
-                  child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      margin: const EdgeInsets.symmetric(
-                          horizontal: 3, vertical: 8),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: _tab == i ? AppTheme.white : Colors.transparent,
-                        border: Border.all(
-                            color:
-                                _tab == i ? AppTheme.white : AppTheme.border),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(_icons[i],
-                            size: 13,
-                            color: _tab == i ? AppTheme.black : AppTheme.grey),
-                        const SizedBox(width: 5),
-                        Text(_tabs[i],
+      Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(children: [
+            const Icon(Icons.dashboard_outlined, color: AppTheme.accent),
+            const SizedBox(width: 8),
+            const Expanded(
+                child: Text('Portfolio manager',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: 18))),
+            IconButton(
+                tooltip: 'View website',
+                onPressed: () => context.go('/'),
+                icon: const Icon(Icons.open_in_new)),
+            IconButton(
+                tooltip: 'Sign out',
+                onPressed: widget.onLogout,
+                icon: const Icon(Icons.logout)),
+          ])),
+      const Divider(height: 1),
+      if (!desktop)
+        Padding(
+            padding: const EdgeInsets.all(12),
+            child: DropdownButtonFormField<int>(
+                initialValue: _tab,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Manage section'),
+                items: [
+                  for (var i = 0; i < _tabs.length; i++)
+                    DropdownMenuItem(
+                        value: i,
+                        child: Row(children: [
+                          Icon(_icons[i], size: 18),
+                          const SizedBox(width: 10),
+                          Text(_tabs[i])
+                        ]))
+                ],
+                onChanged: (v) {
+                  if (v != null) setState(() => _tab = v);
+                })),
+      Expanded(
+          child: Row(children: [
+        if (desktop)
+          SizedBox(
+              width: 210,
+              child: ColoredBox(
+                  color: AppTheme.surface,
+                  child: ListView(children: [
+                    const Padding(
+                        padding: EdgeInsets.fromLTRB(20, 20, 10, 8),
+                        child: Text('CONTENT',
                             style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: _tab == i
-                                    ? AppTheme.black
-                                    : AppTheme.grey)),
-                      ]))),
-            ),
-          ),
-          // Content
-          Expanded(
-              child: switch (_tab) {
-            0 => const _PhotosTab(),
-            1 => const _ProfileTab(),
-            2 => const _SkillsTab(),
-            3 => const _CertsTab(),
-            4 => const _ProjectsTab(),
-            5 => const _DesignsTab(),
-            6 => const _HobbiesTab(),
-            7 => const _ReviewsTab(),
-            8 => const _FaqsTab(),
-            9 => const _ContactTab(),
-            _ => const SizedBox(),
-          }),
-        ]),
-      );
+                                color: AppTheme.grey,
+                                letterSpacing: 2,
+                                fontSize: 11))),
+                    for (var i = 0; i < _tabs.length; i++) _nav(i),
+                  ]))),
+        if (desktop) const VerticalDivider(width: 1),
+        Expanded(
+            child: LayoutBuilder(
+                builder: (context, constraints) => MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                        size:
+                            Size(constraints.maxWidth, constraints.maxHeight)),
+                    child:
+                        KeyedSubtree(key: ValueKey(_tab), child: _content())))),
+      ])),
+    ]));
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -332,14 +385,14 @@ class _PhotosTabState extends State<_PhotosTab> {
           backgroundColor: AppTheme.surface,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(14),
               side: BorderSide(
                   color:
                       isError ? const Color(0xFFFF5555) : AppTheme.border))));
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
         padding: EdgeInsets.all(isMobile ? 20 : 32),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -369,8 +422,9 @@ class _PhotosTabState extends State<_PhotosTab> {
               stream: FirebaseService.photosStream(),
               builder: (_, snap) {
                 final photos = snap.data ?? [];
-                if (photos.isEmpty)
+                if (photos.isEmpty) {
                   return const _EmptyBox(label: 'No photos yet');
+                }
                 return GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
@@ -450,17 +504,18 @@ class _ProfileTabState extends State<_ProfileTab> {
         });
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _uploading = false;
           _status = '✗ ${e.toString()}';
         });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
         padding: EdgeInsets.all(isMobile ? 20 : 32),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -527,10 +582,10 @@ class _ProfileTabState extends State<_ProfileTab> {
             const SizedBox(height: 28),
             Material(
                 color: _uploading ? AppTheme.border : AppTheme.white,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(14),
                 child: InkWell(
                     onTap: _uploading ? null : _pickAndUpload,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(14),
                     child: Padding(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 28, vertical: 13),
@@ -604,7 +659,7 @@ class _SkillsTabState extends State<_SkillsTab> {
           backgroundColor: AppTheme.surface,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(14),
               side: BorderSide(
                   color:
                       isError ? const Color(0xFFFF5555) : AppTheme.border))));
@@ -652,7 +707,7 @@ class _SkillsTabState extends State<_SkillsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
         padding: EdgeInsets.all(isMobile ? 20 : 32),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -693,8 +748,9 @@ class _SkillsTabState extends State<_SkillsTab> {
               stream: FirebaseService.skillsStream(),
               builder: (_, snap) {
                 final items = snap.data ?? [];
-                if (items.isEmpty)
+                if (items.isEmpty) {
                   return const _EmptyBox(label: 'No skills yet');
+                }
                 return Column(
                     children: items
                         .map((s) => _EditableRow(
@@ -744,7 +800,7 @@ class _CertsTabState extends State<_CertsTab> {
           backgroundColor: AppTheme.surface,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(14),
               side: BorderSide(
                   color:
                       isError ? const Color(0xFFFF5555) : AppTheme.border))));
@@ -802,8 +858,9 @@ class _CertsTabState extends State<_CertsTab> {
     } else {
       err = await FirebaseService.addCert(
           CertEntry(name: name, issuer: issuer, imageUrl: imageUrl));
-      if (err == null)
+      if (err == null) {
         _snack('Certificate added!${imageUrl != null ? ' (with image)' : ''}');
+      }
     }
     if (err != null) _snack('Error: $err', isError: true);
     setState(() {
@@ -833,7 +890,7 @@ class _CertsTabState extends State<_CertsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
         padding: EdgeInsets.all(isMobile ? 20 : 32),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -874,10 +931,10 @@ class _CertsTabState extends State<_CertsTab> {
           Row(children: [
             Material(
                 color: Colors.transparent,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(14),
                 child: InkWell(
                     onTap: _pickImage,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(14),
                     child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 9),
@@ -886,7 +943,7 @@ class _CertsTabState extends State<_CertsTab> {
                                 color: _imgBytes != null
                                     ? const Color(0xFF4ADE80)
                                     : AppTheme.border),
-                            borderRadius: BorderRadius.circular(4)),
+                            borderRadius: BorderRadius.circular(14)),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Icon(
                               _imgBytes != null
@@ -941,8 +998,9 @@ class _CertsTabState extends State<_CertsTab> {
               stream: FirebaseService.certsStream(),
               builder: (_, snap) {
                 final items = snap.data ?? [];
-                if (items.isEmpty)
+                if (items.isEmpty) {
                   return const _EmptyBox(label: 'No certificates yet');
+                }
                 return Column(
                     children: items
                         .map((c) => _EditableRow(
@@ -992,7 +1050,7 @@ class _ProjectsTabState extends State<_ProjectsTab> {
           backgroundColor: AppTheme.surface,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(14),
               side: BorderSide(
                   color:
                       isError ? const Color(0xFFFF5555) : AppTheme.border))));
@@ -1061,7 +1119,7 @@ class _ProjectsTabState extends State<_ProjectsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
         padding: EdgeInsets.all(isMobile ? 20 : 32),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1115,8 +1173,9 @@ class _ProjectsTabState extends State<_ProjectsTab> {
               stream: FirebaseService.projectsStream(),
               builder: (_, snap) {
                 final items = snap.data ?? [];
-                if (items.isEmpty)
+                if (items.isEmpty) {
                   return const _EmptyBox(label: 'No projects yet');
+                }
                 return Column(
                     children: items
                         .map((p) => _EditableRow(
@@ -1164,7 +1223,7 @@ class _DesignsTabState extends State<_DesignsTab> {
           backgroundColor: AppTheme.surface,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(14),
               side: BorderSide(
                   color:
                       isError ? const Color(0xFFFF5555) : AppTheme.border))));
@@ -1254,11 +1313,11 @@ class _DesignsTabState extends State<_DesignsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
         padding: EdgeInsets.all(isMobile ? 20 : 32),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _SectionTitle(
+          const _SectionTitle(
               title: 'Upload Designs & Presentations',
               sub: 'Presentation = PDF only · Graphic = PDF or JPG/PNG'),
           const SizedBox(height: 16),
@@ -1297,8 +1356,9 @@ class _DesignsTabState extends State<_DesignsTab> {
               stream: FirebaseService.designsStream(),
               builder: (_, snap) {
                 final items = snap.data ?? [];
-                if (items.isEmpty)
+                if (items.isEmpty) {
                   return const _EmptyBox(label: 'No designs yet');
+                }
                 return Column(
                     children: items
                         .map((d) => _EditableRow(
@@ -1345,7 +1405,7 @@ class _HobbiesTabState extends State<_HobbiesTab> {
           backgroundColor: AppTheme.surface,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(14),
               side: BorderSide(
                   color:
                       isError ? const Color(0xFFFF5555) : AppTheme.border))));
@@ -1394,7 +1454,7 @@ class _HobbiesTabState extends State<_HobbiesTab> {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
         padding: EdgeInsets.all(isMobile ? 20 : 32),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1428,8 +1488,9 @@ class _HobbiesTabState extends State<_HobbiesTab> {
               stream: FirebaseService.hobbiesStream(),
               builder: (_, snap) {
                 final items = snap.data ?? [];
-                if (items.isEmpty)
+                if (items.isEmpty) {
                   return const _EmptyBox(label: 'No hobbies yet');
+                }
                 return Column(
                     children: items
                         .map((h) => _EditableRow(
@@ -1463,7 +1524,7 @@ class _ReviewsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
     return StreamBuilder<List<ReviewEntry>>(
       stream: FirebaseService.reviewsStream(),
       builder: (_, snap) {
@@ -1521,7 +1582,7 @@ class _FaqsTabState extends State<_FaqsTab> {
         backgroundColor: AppTheme.surface,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(14),
             side: BorderSide(
                 color: isError ? const Color(0xFFFF5555) : AppTheme.border)),
       ));
@@ -1573,7 +1634,7 @@ class _FaqsTabState extends State<_FaqsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
         padding: EdgeInsets.all(isMobile ? 20 : 32),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1696,6 +1757,7 @@ class _ContactTabState extends State<_ContactTab> {
         address: _addressCtrl.text.trim(),
         instagram: _igCtrl.text.trim(),
         facebook: _fbCtrl.text.trim()));
+    if (!mounted) return;
     setState(() => _saving = false);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(err != null ? 'Error: $err' : 'Contact info saved!',
@@ -1703,7 +1765,7 @@ class _ContactTabState extends State<_ContactTab> {
         backgroundColor: AppTheme.surface,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(14),
             side: BorderSide(
                 color:
                     err != null ? const Color(0xFFFF5555) : AppTheme.border))));
@@ -1721,11 +1783,12 @@ class _ContactTabState extends State<_ContactTab> {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
-    if (!_loaded)
+    final isMobile = MediaQuery.of(context).size.width < 1024;
+    if (!_loaded) {
       return const Center(
           child:
               CircularProgressIndicator(color: AppTheme.white, strokeWidth: 1));
+    }
     return SingleChildScrollView(
         padding: EdgeInsets.all(isMobile ? 20 : 32),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1814,13 +1877,13 @@ class _StyledTextField extends StatelessWidget {
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(14),
               borderSide: const BorderSide(color: AppTheme.border)),
           enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(14),
               borderSide: const BorderSide(color: AppTheme.border)),
           focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(14),
               borderSide: const BorderSide(color: AppTheme.white))));
 }
 
@@ -1832,17 +1895,17 @@ class _ChoiceChip extends StatelessWidget {
       {required this.label, required this.selected, required this.onTap});
   @override
   Widget build(BuildContext context) => Material(
-      color: selected ? AppTheme.white : Colors.transparent,
-      borderRadius: BorderRadius.circular(3),
+      color: selected ? AppTheme.accent : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: BorderRadius.circular(10),
           child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               decoration: BoxDecoration(
                   border: Border.all(
-                      color: selected ? AppTheme.white : AppTheme.border),
-                  borderRadius: BorderRadius.circular(3)),
+                      color: selected ? AppTheme.accent : AppTheme.border),
+                  borderRadius: BorderRadius.circular(10)),
               child: Text(label,
                   style: TextStyle(
                       fontSize: 12,
@@ -1858,11 +1921,11 @@ class _SaveButton extends StatelessWidget {
       {required this.label, required this.onTap, this.loading = false});
   @override
   Widget build(BuildContext context) => Material(
-      color: loading || onTap == null ? AppTheme.border : AppTheme.white,
-      borderRadius: BorderRadius.circular(4),
+      color: loading || onTap == null ? AppTheme.border : AppTheme.accent,
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(14),
           child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1893,9 +1956,10 @@ class _EditingBanner extends StatelessWidget {
         margin: const EdgeInsets.only(top: 10, bottom: 4),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-            color: const Color(0xFFFBBF24).withOpacity(0.1),
-            border: Border.all(color: const Color(0xFFFBBF24).withOpacity(0.4)),
-            borderRadius: BorderRadius.circular(4)),
+            color: const Color(0xFFFBBF24).withValues(alpha: 0.1),
+            border: Border.all(
+                color: const Color(0xFFFBBF24).withValues(alpha: 0.4)),
+            borderRadius: BorderRadius.circular(14)),
         child: Row(children: [
           const Icon(Icons.edit_outlined, size: 14, color: Color(0xFFFBBF24)),
           const SizedBox(width: 8),
@@ -1933,7 +1997,7 @@ class _EditableRow extends StatelessWidget {
         decoration: BoxDecoration(
             color: AppTheme.surface,
             border: Border.all(color: AppTheme.border),
-            borderRadius: BorderRadius.circular(4)),
+            borderRadius: BorderRadius.circular(14)),
         child: Row(children: [
           Expanded(
               child: Column(
@@ -1952,10 +2016,10 @@ class _EditableRow extends StatelessWidget {
               ])),
           Material(
               color: Colors.transparent,
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(10),
               child: InkWell(
                   onTap: onEdit,
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: BorderRadius.circular(10),
                   child: Container(
                       padding: const EdgeInsets.all(6),
                       child: const Icon(Icons.edit_outlined,
@@ -1963,15 +2027,15 @@ class _EditableRow extends StatelessWidget {
           const SizedBox(width: 4),
           Material(
               color: Colors.transparent,
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(10),
               child: InkWell(
                   onTap: onDelete,
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: BorderRadius.circular(10),
                   child: Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
                           border: Border.all(color: AppTheme.border),
-                          borderRadius: BorderRadius.circular(3)),
+                          borderRadius: BorderRadius.circular(10)),
                       child: const Icon(Icons.delete_outline,
                           size: 14, color: Color(0xFFFF5555))))),
         ]),
@@ -1987,7 +2051,7 @@ class _EmptyBox extends StatelessWidget {
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
           border: Border.all(color: AppTheme.border),
-          borderRadius: BorderRadius.circular(4)),
+          borderRadius: BorderRadius.circular(14)),
       child: Center(
           child: Text(label,
               style: const TextStyle(fontSize: 13, color: AppTheme.greyDark))));
@@ -2000,7 +2064,7 @@ class _ConfirmDialog extends StatelessWidget {
   Widget build(BuildContext context) => AlertDialog(
           backgroundColor: AppTheme.surface,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(14),
               side: const BorderSide(color: AppTheme.border)),
           content: Text(message,
               style: const TextStyle(color: AppTheme.grey, fontSize: 13)),
@@ -2031,7 +2095,7 @@ class _ManagePhotoCardState extends State<_ManagePhotoCard> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: ClipRRect(
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: BorderRadius.circular(10),
           child: Stack(fit: StackFit.expand, children: [
             CachedNetworkImage(
                 imageUrl: widget.photo.thumbnailUrl,
@@ -2052,14 +2116,15 @@ class _ManagePhotoCardState extends State<_ManagePhotoCard> {
                 opacity: _hovered ? 1 : 0,
                 duration: const Duration(milliseconds: 180),
                 child: Container(
-                    color: Colors.black.withOpacity(0.6),
+                    color: Colors.black.withValues(alpha: 0.6),
                     child: Center(
                         child: Material(
-                            color: const Color(0xFFFF5555).withOpacity(0.9),
-                            borderRadius: BorderRadius.circular(3),
+                            color:
+                                const Color(0xFFFF5555).withValues(alpha: 0.9),
+                            borderRadius: BorderRadius.circular(10),
                             child: InkWell(
                                 onTap: widget.onDelete,
-                                borderRadius: BorderRadius.circular(3),
+                                borderRadius: BorderRadius.circular(10),
                                 child: const Padding(
                                     padding: EdgeInsets.symmetric(
                                         horizontal: 10, vertical: 6),
@@ -2102,7 +2167,7 @@ class _DropZoneState extends State<_DropZone> {
                   color: _hovered ? AppTheme.surface : AppTheme.black,
                   border: Border.all(
                       color: _hovered ? AppTheme.greyDark : AppTheme.border),
-                  borderRadius: BorderRadius.circular(4)),
+                  borderRadius: BorderRadius.circular(14)),
               child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -2156,7 +2221,7 @@ class _UploadRow extends StatelessWidget {
           decoration: BoxDecoration(
               color: AppTheme.surface,
               border: Border.all(color: AppTheme.border),
-              borderRadius: BorderRadius.circular(4)),
+              borderRadius: BorderRadius.circular(14)),
           child: Row(children: [
             SizedBox(
                 width: 20,
@@ -2198,12 +2263,14 @@ class _UploadRow extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════
 // MESSAGES TAB
 // ═══════════════════════════════════════════════════════════════
+// Retained for future inbox integration.
+// ignore: unused_element
 class _MessagesTab extends StatelessWidget {
   const _MessagesTab();
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
     return StreamBuilder<List<MessageEntry>>(
       stream: FirebaseService.messagesStream(),
       builder: (context, snap) {
@@ -2225,10 +2292,10 @@ class _MessagesTab extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4ADE80).withOpacity(0.15),
+                    color: const Color(0xFF4ADE80).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                        color: const Color(0xFF4ADE80).withOpacity(0.4)),
+                        color: const Color(0xFF4ADE80).withValues(alpha: 0.4)),
                   ),
                   child: Text(
                     '$unread new',
@@ -2304,7 +2371,7 @@ class _MessageCardState extends State<_MessageCard> {
             color: isUnread ? AppTheme.greyDark : AppTheme.border,
             width: isUnread ? 1.5 : 1,
           ),
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           // Header row
@@ -2324,7 +2391,7 @@ class _MessageCardState extends State<_MessageCard> {
               Container(
                 width: 34,
                 height: 34,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                     color: AppTheme.border, shape: BoxShape.circle),
                 child: Center(
                   child: Text(
@@ -2411,7 +2478,7 @@ class _MessageCardState extends State<_MessageCard> {
                       // Reply by email
                       Material(
                           color: AppTheme.white,
-                          borderRadius: BorderRadius.circular(3),
+                          borderRadius: BorderRadius.circular(10),
                           child: InkWell(
                             onTap: () async {
                               final uri = Uri(
@@ -2422,13 +2489,13 @@ class _MessageCardState extends State<_MessageCard> {
                                   });
                               await launchUrl(uri);
                             },
-                            borderRadius: BorderRadius.circular(3),
-                            child: Padding(
-                                padding: const EdgeInsets.symmetric(
+                            borderRadius: BorderRadius.circular(10),
+                            child: const Padding(
+                                padding: EdgeInsets.symmetric(
                                     horizontal: 14, vertical: 8),
                                 child: Row(
                                     mainAxisSize: MainAxisSize.min,
-                                    children: const [
+                                    children: [
                                       Icon(Icons.reply_outlined,
                                           size: 14, color: AppTheme.black),
                                       SizedBox(width: 6),
@@ -2443,7 +2510,7 @@ class _MessageCardState extends State<_MessageCard> {
                       // Delete
                       Material(
                           color: Colors.transparent,
-                          borderRadius: BorderRadius.circular(3),
+                          borderRadius: BorderRadius.circular(10),
                           child: InkWell(
                             onTap: () async {
                               final ok = await showDialog<bool>(
@@ -2455,13 +2522,13 @@ class _MessageCardState extends State<_MessageCard> {
                                 await FirebaseService.deleteMessage(m.docId!);
                               }
                             },
-                            borderRadius: BorderRadius.circular(3),
+                            borderRadius: BorderRadius.circular(10),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 12, vertical: 8),
                               decoration: BoxDecoration(
                                 border: Border.all(color: AppTheme.border),
-                                borderRadius: BorderRadius.circular(3),
+                                borderRadius: BorderRadius.circular(10),
                               ),
                               child: const Icon(Icons.delete_outline,
                                   size: 14, color: Color(0xFFFF5555)),

@@ -6,61 +6,24 @@ import '../theme/app_theme.dart';
 import '../services/cloudinary_service.dart';
 import '../services/firebase_service.dart';
 import '../widgets/animated_page_wrapper.dart';
-
-const _defaultProjects = <Map<String, dynamic>>[
-  {
-    'name': 'ToGo',
-    'description':
-        'A scheduling web application built for streamlined task and appointment management.',
-    'url': 'https://togo-scheduling.vercel.app/',
-    'tags': ['Web App', 'Scheduling', 'Vercel'],
-    'status': 'Live',
-  },
-  {
-    'name': 'Games of the General',
-    'description':
-        'A web-based strategy game inspired by the classic Filipino board game.',
-    'url': 'https://games-of-the-general.vercel.app/',
-    'tags': ['Game', 'Web', 'Vercel'],
-    'status': 'Live',
-  },
-  {
-    'name': 'MakiPrint',
-    'description':
-        'An ongoing printing service platform designed to streamline print orders online.',
-    'url': 'https://maki-print.vercel.app/',
-    'tags': ['Web App', 'E-commerce', 'Ongoing'],
-    'status': 'In Progress',
-  },
-];
+import '../widgets/portfolio_layout.dart';
 
 class ProjectsPage extends StatelessWidget {
   const ProjectsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
-
     return AnimatedPageWrapper(
       child: StreamBuilder<List<ProjectEntry>>(
         stream: FirebaseService.projectsStream(),
         builder: (context, snap) {
-          final firestoreProjects = snap.data ?? [];
-          final allProjects = [
-            ..._defaultProjects.map((p) => ProjectEntry(
-                  name: p['name'],
-                  url: p['url'],
-                  description: p['description'],
-                  status: p['status'],
-                  tags: List<String>.from(p['tags']),
-                )),
-            ...firestoreProjects.where(
-                (fp) => !_defaultProjects.any((d) => d['name'] == fp.name)),
-          ];
+          if (snap.hasError) return const ContentState(error: true);
+          if (!snap.hasData) return const PageSkeleton();
+          final allProjects = snap.data ?? <ProjectEntry>[];
 
           return SingleChildScrollView(
             padding: EdgeInsets.symmetric(
-              horizontal: isMobile ? 28 : 80,
+              horizontal: PortfolioLayout.margin(context),
               vertical: 64,
             ),
             child: Column(
@@ -69,6 +32,7 @@ class ProjectsPage extends StatelessWidget {
                 const SectionHeading(
                     label: 'PROJECTS', title: 'Things I\'ve\nbuilt.'),
                 const SizedBox(height: 56),
+                if (allProjects.isEmpty) const ContentState(),
                 ...allProjects.asMap().entries.map(
                       (e) => _ProjectCard(project: e.value, index: e.key),
                     ),
@@ -81,26 +45,31 @@ class ProjectsPage extends StatelessWidget {
                   builder: (context, designSnap) {
                     final designs = designSnap.data ?? [];
                     if (designSnap.connectionState == ConnectionState.waiting) {
-                      return const Center(
-                          child: CircularProgressIndicator(
-                              color: AppTheme.white, strokeWidth: 1));
+                      return const PageSkeleton(compact: true);
+                    }
+                    if (designSnap.hasError) {
+                      return const ContentState(error: true);
                     }
                     if (designs.isEmpty) {
                       return const _EmptyBox(
                           label: 'No designs or presentations yet');
                     }
                     return LayoutBuilder(builder: (context, constraints) {
-                      final cols = constraints.maxWidth < 768 ? 1 : 2;
+                      final cols = PortfolioLayout.cards(context,
+                          phoneSpan: 4, tabletSpan: 4, desktopSpan: 6);
+                      final gap = PortfolioLayout.gutter(context);
                       return Wrap(
-                        spacing: 16,
-                        runSpacing: 16,
+                        spacing: gap,
+                        runSpacing: gap,
                         children: designs
                             .asMap()
                             .entries
                             .map((entry) => SizedBox(
                                   width: cols == 1
                                       ? double.infinity
-                                      : (constraints.maxWidth - 16) / cols,
+                                      : (constraints.maxWidth -
+                                              (cols - 1) * gap) /
+                                          cols,
                                   child: _DesignCard(
                                       design: entry.value, index: entry.key),
                                 ))
@@ -133,7 +102,7 @@ class _ProjectCardState extends State<_ProjectCard> {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -141,7 +110,7 @@ class _ProjectCardState extends State<_ProjectCard> {
       child: GestureDetector(
         onTap: () => launchUrl(Uri.parse(widget.project.url)),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
+          duration: PortfolioLayout.motion(context),
           curve: Curves.easeOutCubic,
           margin: const EdgeInsets.only(bottom: 14),
           padding: const EdgeInsets.all(28),
@@ -150,11 +119,11 @@ class _ProjectCardState extends State<_ProjectCard> {
             color: _hovered ? AppTheme.card : AppTheme.surface,
             border: Border.all(
                 color: _hovered ? AppTheme.greyDark : AppTheme.border),
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(14),
             boxShadow: _hovered
                 ? [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.3),
+                      color: Colors.black.withValues(alpha: 0.3),
                       blurRadius: 14,
                       offset: const Offset(0, 6),
                     )
@@ -188,7 +157,6 @@ class _DesktopContent extends StatelessWidget {
         Row(children: [
           Text(project.name,
               style: const TextStyle(
-                fontFamily: 'SpaceGrotesk',
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.white,
@@ -211,7 +179,7 @@ class _DesktopContent extends StatelessWidget {
       const SizedBox(width: 24),
       AnimatedRotation(
         turns: hovered ? 0.125 : 0,
-        duration: const Duration(milliseconds: 220),
+        duration: PortfolioLayout.motion(context),
         child: Icon(Icons.arrow_outward,
             color: hovered ? AppTheme.white : AppTheme.greyDark, size: 20),
       ),
@@ -231,7 +199,7 @@ class _MobileContent extends StatelessWidget {
         _StatusBadge(status: project.status),
         AnimatedRotation(
           turns: hovered ? 0.125 : 0,
-          duration: const Duration(milliseconds: 220),
+          duration: PortfolioLayout.motion(context),
           child: Icon(Icons.arrow_outward,
               color: hovered ? AppTheme.white : AppTheme.greyDark, size: 18),
         ),
@@ -239,7 +207,6 @@ class _MobileContent extends StatelessWidget {
       const SizedBox(height: 10),
       Text(project.name,
           style: const TextStyle(
-            fontFamily: 'SpaceGrotesk',
             fontSize: 20,
             fontWeight: FontWeight.w700,
             color: AppTheme.white,
@@ -269,13 +236,13 @@ class _StatusBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: isLive
-            ? const Color(0xFF4ADE80).withOpacity(0.1)
-            : const Color(0xFFFBBF24).withOpacity(0.1),
+            ? const Color(0xFF4ADE80).withValues(alpha: 0.1)
+            : const Color(0xFFFBBF24).withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(2),
         border: Border.all(
             color: isLive
-                ? const Color(0xFF4ADE80).withOpacity(0.3)
-                : const Color(0xFFFBBF24).withOpacity(0.3)),
+                ? const Color(0xFF4ADE80).withValues(alpha: 0.3)
+                : const Color(0xFFFBBF24).withValues(alpha: 0.3)),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Container(
@@ -331,7 +298,7 @@ class _DesignCardState extends State<_DesignCard> {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -343,16 +310,17 @@ class _DesignCardState extends State<_DesignCard> {
           builder: (_) => _DesignViewer(design: widget.design),
         ),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
+          duration: PortfolioLayout.motion(context),
+          curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
             color: AppTheme.surface,
             border: Border.all(
                 color: _hovered ? AppTheme.greyDark : AppTheme.border),
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(14),
             boxShadow: _hovered
                 ? [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.2),
+                      color: Colors.black.withValues(alpha: 0.2),
                       blurRadius: 16,
                       offset: const Offset(0, 8),
                     )
@@ -394,7 +362,6 @@ class _DesignCardState extends State<_DesignCard> {
                   children: [
                     Text(widget.design.title,
                         style: const TextStyle(
-                            fontFamily: 'SpaceGrotesk',
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: AppTheme.white)),
@@ -473,7 +440,7 @@ class _DesignViewerState extends State<_DesignViewer> {
                 decoration: BoxDecoration(
                   color: AppTheme.surface,
                   border: Border.all(color: AppTheme.border),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(Icons.close, color: AppTheme.white, size: 18),
               ),
@@ -527,7 +494,7 @@ class _EmptyBox extends StatelessWidget {
         padding: const EdgeInsets.all(28),
         decoration: BoxDecoration(
             border: Border.all(color: AppTheme.border),
-            borderRadius: BorderRadius.circular(4)),
+            borderRadius: BorderRadius.circular(14)),
         child: Center(
             child: Text(label,
                 style:

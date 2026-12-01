@@ -58,7 +58,7 @@ class CloudinaryService {
       final data = jsonDecode(response.body);
       final publicId = data['public_id'] as String;
       final url = data['secure_url'] as String;
-      await FirebaseService.addPhoto(PhotoEntry(
+      final saveError = await FirebaseService.addPhoto(PhotoEntry(
         publicId: publicId,
         url: url,
         fileName: fileName,
@@ -67,6 +67,11 @@ class CloudinaryService {
         bytes: data['bytes'] as int?,
         uploadedAt: DateTime.now(),
       ));
+      if (saveError != null) {
+        return CloudinaryUploadResult(
+            success: false,
+            error: 'Image uploaded, but Firestore save failed: $saveError');
+      }
       return CloudinaryUploadResult(
           success: true, url: url, publicId: publicId);
     } on TimeoutException {

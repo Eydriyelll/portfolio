@@ -4,6 +4,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../services/firebase_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/animated_page_wrapper.dart';
+import '../widgets/portfolio_layout.dart';
 
 class PhotographyPage extends StatelessWidget {
   const PhotographyPage({super.key});
@@ -15,8 +17,8 @@ class PhotographyPage extends StatelessWidget {
       builder: (context, snap) {
         final loading = snap.connectionState == ConnectionState.waiting;
         final photos = snap.data ?? [];
-        final isMobile = MediaQuery.of(context).size.width < 768;
-        final hPad = isMobile ? 28.0 : 80.0;
+
+        final hPad = PortfolioLayout.margin(context);
 
         return CustomScrollView(
           slivers: [
@@ -37,7 +39,8 @@ class PhotographyPage extends StatelessWidget {
                     const SizedBox(height: 12),
                     Text(
                       'Through\nthe lens.',
-                      style: Theme.of(context).textTheme.displaySmall,
+                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                          fontSize: PortfolioLayout.headingSize(context)),
                     )
                         .animate()
                         .fadeIn(delay: 100.ms, duration: 600.ms)
@@ -67,11 +70,7 @@ class PhotographyPage extends StatelessWidget {
             // Loading state
             if (loading)
               const SliverFillRemaining(
-                child: Center(
-                    child: CircularProgressIndicator(
-                  color: AppTheme.white,
-                  strokeWidth: 1,
-                )),
+                child: PageSkeleton(),
               )
             else if (snap.hasError)
               SliverFillRemaining(
@@ -96,15 +95,15 @@ class _MasonrySliver extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.of(context).size.width;
-    final cols = w < 768 ? 2 : (w < 1200 ? 3 : 4);
+    final cols = PortfolioLayout.cards(context,
+        phoneSpan: 2, tabletSpan: 4, desktopSpan: 3);
 
     return SliverPadding(
       padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 4),
       sliver: SliverMasonryGrid.count(
         crossAxisCount: cols,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
+        mainAxisSpacing: PortfolioLayout.gutter(context),
+        crossAxisSpacing: PortfolioLayout.gutter(context),
         itemBuilder: (context, i) => _PhotoCard(photo: photos[i], index: i),
         childCount: photos.length,
       ),
@@ -137,15 +136,16 @@ class _PhotoCardState extends State<_PhotoCard> {
           builder: (_) => _FullscreenViewer(photo: widget.photo),
         ),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: PortfolioLayout.motion(context),
+          curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(3),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: _hovered ? AppTheme.greyDark : Colors.transparent,
             ),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(3),
+            borderRadius: BorderRadius.circular(10),
             child: Stack(
               children: [
                 CachedNetworkImage(
@@ -172,7 +172,7 @@ class _PhotoCardState extends State<_PhotoCard> {
                 ),
                 AnimatedOpacity(
                   opacity: _hovered ? 1 : 0,
-                  duration: const Duration(milliseconds: 200),
+                  duration: PortfolioLayout.motion(context),
                   child: Container(
                     color: Colors.black.withAlpha(102),
                     child: const Center(
@@ -232,7 +232,7 @@ class _FullscreenViewer extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppTheme.surface,
                   border: Border.all(color: AppTheme.border),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(Icons.close, color: AppTheme.white, size: 18),
               ),

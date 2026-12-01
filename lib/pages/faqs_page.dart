@@ -3,22 +3,23 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../services/firebase_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_page_wrapper.dart';
+import '../widgets/portfolio_layout.dart';
 
 class FaqsPage extends StatelessWidget {
   const FaqsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
-
     return AnimatedPageWrapper(
       child: StreamBuilder<List<FaqEntry>>(
         stream: FirebaseService.faqsStream(),
         builder: (context, snap) {
+          if (snap.hasError) return const ContentState(error: true);
+          if (!snap.hasData) return const PageSkeleton();
           final faqs = snap.data ?? const <FaqEntry>[];
           return SingleChildScrollView(
             padding: EdgeInsets.symmetric(
-                horizontal: isMobile ? 24 : 80, vertical: 64),
+                horizontal: PortfolioLayout.margin(context), vertical: 64),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -32,10 +33,9 @@ class FaqsPage extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppTheme.surface,
                       border: Border.all(color: AppTheme.border),
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Text(
-                        'Add FAQs from the admin panel to populate this page.',
+                    child: const Text('No frequently asked questions yet.',
                         style: TextStyle(color: AppTheme.grey, fontSize: 13)),
                   )
                 else
@@ -67,7 +67,7 @@ class _FaqCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppTheme.surface,
           border: Border.all(color: AppTheme.border),
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: ExpansionTile(
           tilePadding: EdgeInsets.zero,
@@ -77,7 +77,6 @@ class _FaqCard extends StatelessWidget {
           title: Text(
             faq.question,
             style: const TextStyle(
-              fontFamily: 'SpaceGrotesk',
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: AppTheme.white,

@@ -1,17 +1,73 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class FirebaseService {
+  // Older records remain in Firestore as a recoverable archive.
+  static const contentEdition = 'graphite-2026-11';
+  static Map<String, dynamic> _fresh(Map<String, dynamic> data) =>
+      {...data, 'portfolioEdition': contentEdition};
+  // Filter server-side and sort client-side to avoid new composite indexes.
+  static Stream<List<T>> _editionStream<T>(String collection, String field,
+          bool descending, T Function(DocumentSnapshot) fromDoc) =>
+      _db
+          .collection(collection)
+          .where('portfolioEdition', isEqualTo: contentEdition)
+          .snapshots()
+          .map((snapshot) {
+        final docs = snapshot.docs.toList();
+        int value(dynamic x) => x is Timestamp
+            ? x.microsecondsSinceEpoch
+            : x is num
+                ? x.toInt()
+                : 0;
+        docs.sort((a, b) {
+          final result =
+              value(a.data()[field]).compareTo(value(b.data()[field]));
+          return result == 0
+              ? a.id.compareTo(b.id)
+              : descending
+                  ? -result
+                  : result;
+        });
+        return docs.map(fromDoc).toList();
+      });
+
   static FirebaseFirestore get _db => FirebaseFirestore.instance;
 
+  static Stream<List<EducationEntry>> educationStream() =>
+      _db.collection('education').snapshots().map((snapshot) {
+        final entries = snapshot.docs.map(EducationEntry.fromDoc).toList();
+        entries.sort(EducationEntry.compareNewest);
+        return entries;
+      });
+  static Future<String?> saveEducation(EducationEntry entry) async {
+    try {
+      final collection = _db.collection('education');
+      if (entry.docId == null) {
+        await collection.add(entry.toMap());
+      } else {
+        await collection.doc(entry.docId!).update(entry.toMap());
+      }
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  static Future<String?> removeEducation(String id) async {
+    try {
+      await _db.collection('education').doc(id).delete();
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
   // PHOTOS
-  static Stream<List<PhotoEntry>> photosStream() => _db
-      .collection('photos')
-      .orderBy('uploadedAt', descending: true)
-      .snapshots()
-      .map((s) => s.docs.map(PhotoEntry.fromDoc).toList());
+  static Stream<List<PhotoEntry>> photosStream() =>
+      _editionStream('photos', 'uploadedAt', true, PhotoEntry.fromDoc);
   static Future<String?> addPhoto(PhotoEntry p) async {
     try {
-      await _db.collection('photos').add(p.toMap());
+      await _db.collection('photos').add(_fresh(p.toMap()));
       return null;
     } catch (e) {
       return e.toString();
@@ -43,14 +99,11 @@ class FirebaseService {
   }
 
   // SKILLS
-  static Stream<List<SkillEntry>> skillsStream() => _db
-      .collection('skills')
-      .orderBy('createdAt', descending: false)
-      .snapshots()
-      .map((s) => s.docs.map(SkillEntry.fromDoc).toList());
+  static Stream<List<SkillEntry>> skillsStream() =>
+      _editionStream('skills', 'createdAt', false, SkillEntry.fromDoc);
   static Future<String?> addSkill(SkillEntry s) async {
     try {
-      await _db.collection('skills').add(s.toMap());
+      await _db.collection('skills').add(_fresh(s.toMap()));
       return null;
     } catch (e) {
       return e.toString();
@@ -79,14 +132,11 @@ class FirebaseService {
   }
 
   // CERTIFICATES
-  static Stream<List<CertEntry>> certsStream() => _db
-      .collection('certificates')
-      .orderBy('createdAt', descending: false)
-      .snapshots()
-      .map((s) => s.docs.map(CertEntry.fromDoc).toList());
+  static Stream<List<CertEntry>> certsStream() =>
+      _editionStream('certificates', 'createdAt', false, CertEntry.fromDoc);
   static Future<String?> addCert(CertEntry c) async {
     try {
-      await _db.collection('certificates').add(c.toMap());
+      await _db.collection('certificates').add(_fresh(c.toMap()));
       return null;
     } catch (e) {
       return e.toString();
@@ -115,14 +165,11 @@ class FirebaseService {
   }
 
   // PROJECTS
-  static Stream<List<ProjectEntry>> projectsStream() => _db
-      .collection('projects')
-      .orderBy('createdAt', descending: false)
-      .snapshots()
-      .map((s) => s.docs.map(ProjectEntry.fromDoc).toList());
+  static Stream<List<ProjectEntry>> projectsStream() =>
+      _editionStream('projects', 'createdAt', false, ProjectEntry.fromDoc);
   static Future<String?> addProject(ProjectEntry p) async {
     try {
-      await _db.collection('projects').add(p.toMap());
+      await _db.collection('projects').add(_fresh(p.toMap()));
       return null;
     } catch (e) {
       return e.toString();
@@ -154,15 +201,12 @@ class FirebaseService {
   }
 
   // DESIGN + PRESENTATIONS
-  static Stream<List<DesignEntry>> designsStream() => _db
-      .collection('designs')
-      .orderBy('createdAt', descending: true)
-      .snapshots()
-      .map((s) => s.docs.map(DesignEntry.fromDoc).toList());
+  static Stream<List<DesignEntry>> designsStream() =>
+      _editionStream('designs', 'createdAt', true, DesignEntry.fromDoc);
 
   static Future<String?> addDesign(DesignEntry d) async {
     try {
-      await _db.collection('designs').add(d.toMap());
+      await _db.collection('designs').add(_fresh(d.toMap()));
       return null;
     } catch (e) {
       return e.toString();
@@ -188,14 +232,11 @@ class FirebaseService {
   }
 
   // HOBBIES
-  static Stream<List<HobbyEntry>> hobbiesStream() => _db
-      .collection('hobbies')
-      .orderBy('order', descending: false)
-      .snapshots()
-      .map((s) => s.docs.map(HobbyEntry.fromDoc).toList());
+  static Stream<List<HobbyEntry>> hobbiesStream() =>
+      _editionStream('hobbies', 'order', false, HobbyEntry.fromDoc);
   static Future<String?> addHobby(HobbyEntry h) async {
     try {
-      await _db.collection('hobbies').add(h.toMap());
+      await _db.collection('hobbies').add(_fresh(h.toMap()));
       return null;
     } catch (e) {
       return e.toString();
@@ -265,14 +306,11 @@ class FirebaseService {
   }
 
   // FAQS
-  static Stream<List<FaqEntry>> faqsStream() => _db
-      .collection('faqs')
-      .orderBy('order', descending: false)
-      .snapshots()
-      .map((s) => s.docs.map(FaqEntry.fromDoc).toList());
+  static Stream<List<FaqEntry>> faqsStream() =>
+      _editionStream('faqs', 'order', false, FaqEntry.fromDoc);
   static Future<String?> addFaq(FaqEntry f) async {
     try {
-      await _db.collection('faqs').add(f.toMap());
+      await _db.collection('faqs').add(_fresh(f.toMap()));
       return null;
     } catch (e) {
       return e.toString();
@@ -645,4 +683,45 @@ class MessageEntry {
             ? Timestamp.fromDate(sentAt!)
             : FieldValue.serverTimestamp(),
       };
+}
+
+class EducationEntry {
+  final String? docId;
+  final String school, degree, level;
+  final int startYear;
+  final int? endYear;
+  const EducationEntry(
+      {this.docId,
+      required this.school,
+      required this.degree,
+      required this.level,
+      required this.startYear,
+      this.endYear});
+  String get period => '$startYear – ${endYear ?? 'Ongoing'}';
+  static int compareNewest(EducationEntry a, EducationEntry b) {
+    final byEnd = (b.endYear ?? 9999).compareTo(a.endYear ?? 9999);
+    if (byEnd != 0) return byEnd;
+    final byStart = b.startYear.compareTo(a.startYear);
+    return byStart != 0 ? byStart : (a.docId ?? '').compareTo(b.docId ?? '');
+  }
+
+  factory EducationEntry.fromDoc(DocumentSnapshot d) {
+    final m = d.data() as Map<String, dynamic>;
+    return EducationEntry(
+        docId: d.id,
+        school: m['school'] as String? ?? '',
+        degree: m['degree'] as String? ?? '',
+        level: m['level'] as String? ?? '',
+        startYear: (m['startYear'] as num?)?.toInt() ?? 0,
+        endYear: (m['endYear'] as num?)?.toInt());
+  }
+  Map<String, dynamic> toMap() => {
+        'school': school,
+        'degree': degree,
+        'level': level,
+        'startYear': startYear,
+        'endYear': endYear
+      };
+  Map<String, String> get timeline =>
+      {'school': school, 'degree': degree, 'level': level, 'period': period};
 }

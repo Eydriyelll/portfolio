@@ -1,40 +1,40 @@
+import '../services/firebase_service.dart';
+import '../widgets/animated_page_wrapper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../theme/app_theme.dart';
+import '../widgets/portfolio_layout.dart';
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
 
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 28 : 80,
+        horizontal: PortfolioLayout.margin(context),
         vertical: 64,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _PageLabel(label: 'ABOUT ME'),
+          const _PageLabel(label: 'ABOUT ME'),
           const SizedBox(height: 16),
           Text(
             'The person\nbehind the screen.',
-            style: Theme.of(context).textTheme.displaySmall,
+            style: Theme.of(context)
+                .textTheme
+                .displaySmall
+                ?.copyWith(fontSize: PortfolioLayout.headingSize(context)),
           ).animate().fadeIn(duration: 600.ms).slideY(begin: 0.2, end: 0),
-
           const SizedBox(height: 48),
-
-          isMobile
-              ? _MobileBio()
-              : _DesktopBio(),
-
+          isMobile ? _MobileBio() : _DesktopBio(),
           const SizedBox(height: 72),
-          _SectionDivider(label: 'EDUCATION'),
+          const _SectionDivider(label: 'EDUCATION'),
           const SizedBox(height: 40),
           _EducationTimeline(),
-
           const SizedBox(height: 80),
         ],
       ),
@@ -49,7 +49,7 @@ class _DesktopBio extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(flex: 3, child: _BioText()),
-        const SizedBox(width: 64),
+        SizedBox(width: PortfolioLayout.gutter(context)),
         Expanded(flex: 2, child: _InfoCard()),
       ],
     );
@@ -79,20 +79,12 @@ class _BioText extends StatelessWidget {
           "I'm a passionate developer with a focus on creating intuitive and performant web applications. A self-taught student passionate about web development and various fields within IT, aspiring to become a full-fledged developer not just in web technologies but across multiple development areas.",
           style: Theme.of(context).textTheme.bodyLarge,
         ).animate().fadeIn(delay: 100.ms, duration: 600.ms),
-
         const SizedBox(height: 20),
-
         Text(
           "Beyond the screen, I'm drawn to the world through a lens — photography is my other language. Whether capturing candid moments or composed scenes, I see it as another form of storytelling, one that complements my eye for design and detail in code.",
           style: Theme.of(context).textTheme.bodyLarge,
         ).animate().fadeIn(delay: 200.ms, duration: 600.ms),
-
         const SizedBox(height: 20),
-
-        Text(
-          "A Senior High School graduate and incoming first-year college student at Mapúa Malayan Colleges Laguna, continuously honing my skills to master programming languages and expand my expertise in software development.",
-          style: Theme.of(context).textTheme.bodyLarge,
-        ).animate().fadeIn(delay: 300.ms, duration: 600.ms),
       ],
     );
   }
@@ -115,7 +107,7 @@ class _InfoCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.surface,
         border: Border.all(color: AppTheme.border),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -148,54 +140,31 @@ class _InfoCard extends StatelessWidget {
           );
         }).toList(),
       ),
-    ).animate().fadeIn(delay: 200.ms, duration: 700.ms).slideX(begin: 0.1, end: 0);
+    )
+        .animate()
+        .fadeIn(delay: 200.ms, duration: 700.ms)
+        .slideX(begin: 0.1, end: 0);
   }
 }
 
 class _EducationTimeline extends StatelessWidget {
-  final List<Map<String, String>> education = const [
-    {
-      'school': 'Mapúa Malayan Colleges Laguna',
-      'degree': 'Bachelor of Science in Information Technology',
-      'period': '2025 – Ongoing',
-      'level': '1st Year College',
-    },
-    {
-      'school': 'Mapúa Malayan Colleges Laguna',
-      'degree': 'Senior High School — ICT Strand',
-      'period': '2023 – 2025',
-      'level': 'SHS Graduate',
-    },
-    {
-      'school': 'Emmanuel Christian School',
-      'degree': 'Junior High School',
-      'period': '2019 – 2023',
-      'level': 'JHS Graduate',
-    },
-    {
-      'school': "Sts. Paul & Mark School",
-      'degree': 'Elementary',
-      'period': '2011 – 2019',
-      'level': 'Elementary Graduate',
-    },
-  ];
-
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: education.asMap().entries.map((entry) {
-        final i = entry.key;
-        final edu = entry.value;
-        final isLast = i == education.length - 1;
-
-        return _TimelineItem(
-          edu: edu,
-          isLast: isLast,
-          index: i,
-        );
-      }).toList(),
-    );
-  }
+  Widget build(BuildContext context) => StreamBuilder<List<EducationEntry>>(
+        stream: FirebaseService.educationStream(),
+        builder: (context, snap) {
+          if (snap.hasError) return const ContentState(error: true);
+          if (!snap.hasData) return const PageSkeleton();
+          final education = snap.data!;
+          if (education.isEmpty) return const ContentState();
+          return Column(children: [
+            for (var i = 0; i < education.length; i++)
+              _TimelineItem(
+                  edu: education[i].timeline,
+                  isLast: i == education.length - 1,
+                  index: i)
+          ]);
+        },
+      );
 }
 
 class _TimelineItem extends StatelessWidget {
@@ -225,10 +194,10 @@ class _TimelineItem extends StatelessWidget {
                   height: 10,
                   margin: const EdgeInsets.only(top: 4),
                   decoration: BoxDecoration(
-                    color: index == 0 ? AppTheme.white : AppTheme.greyDark,
+                    color: index == 0 ? AppTheme.accent : AppTheme.greyDark,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: index == 0 ? AppTheme.white : AppTheme.greyDark,
+                      color: index == 0 ? AppTheme.accent : AppTheme.greyDark,
                       width: 2,
                     ),
                   ),
@@ -254,7 +223,10 @@ class _TimelineItem extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -272,7 +244,6 @@ class _TimelineItem extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
                       Text(
                         edu['level']!,
                         style: const TextStyle(
@@ -286,7 +257,6 @@ class _TimelineItem extends StatelessWidget {
                   Text(
                     edu['school']!,
                     style: const TextStyle(
-                      fontFamily: 'SpaceGrotesk',
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.white,
@@ -306,7 +276,9 @@ class _TimelineItem extends StatelessWidget {
           ),
         ],
       ),
-    ).animate().fadeIn(delay: Duration(milliseconds: 100 * index), duration: 600.ms);
+    )
+        .animate()
+        .fadeIn(delay: Duration(milliseconds: 100 * index), duration: 600.ms);
   }
 }
 

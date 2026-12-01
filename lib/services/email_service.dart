@@ -1,9 +1,7 @@
-import 'dart:async';
-import 'package:js/js.dart';
-import 'package:js/js_util.dart';
+import 'dart:js_interop';
 
 @JS('sendContactEmail')
-external dynamic _sendContactEmail(
+external JSPromise<JSAny?> _sendContactEmail(
   String fromName,
   String fromEmail,
   String service,
@@ -21,7 +19,7 @@ class EmailService {
   }) async {
     try {
       final promise = _sendContactEmail(fromName, fromEmail, service, message);
-      await promiseToFuture(promise);
+      await promise.toDart;
       return null;
     } catch (e) {
       final msg = e.toString();

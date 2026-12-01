@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function admin() { return request.auth != null && request.auth.uid == 'ixCjOSHtJYazTrU9EKGnmwTWLuD3'; }
+    function editionCollection(c) { return c in ['photos','skills','certificates','projects','designs','hobbies','faqs']; }
+    match /{collection}/{id} {
+      allow read: if editionCollection(collection) && (admin() || resource.data.portfolioEdition == 'graphite-2026-11');
+      allow create: if editionCollection(collection) && admin() && request.resource.data.portfolioEdition == 'graphite-2026-11';
+      allow update: if editionCollection(collection) && admin();
+      allow delete: if editionCollection(collection) && admin();
+    }
+    match /education/{id} {
+      allow read: if true;
+      allow create, update: if admin() && request.resource.data.keys().hasOnly(['school','degree','level','startYear','endYear'])
+        && request.resource.data.school is string && request.resource.data.degree is string && request.resource.data.level is string
+        && request.resource.data.startYear is int && request.resource.data.startYear >= 1900 && request.resource.data.startYear <= 2100
+        && (request.resource.data.endYear == null || (request.resource.data.endYear is int && request.resource.data.endYear >= request.resource.data.startYear && request.resource.data.endYear <= 2100));
+      allow delete: if admin();
+    }
+    match /settings/{id} {
+      allow read: if id in ['profile','contact','rates'];
+      allow write: if admin() && id in ['profile','contact'];
+      allow create, update: if admin() && id == 'rates'
+        && request.resource.data.keys().hasOnly(['items'])
+        && request.resource.data.items is list && request.resource.data.items.size() <= 40;
+      // No delete grant for rates: keep an empty catalog rather than deleting the document.
+    }
+    match /reviews/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['name','comment','rating','createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.comment is string && request.resource.data.comment.size() > 0 && request.resource.data.comment.size() <= 2000
+        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if admin();
+    }
+    match /messages/{id} {
+      allow read, update, delete: if admin();
+      allow create: if request.resource.data.keys().hasOnly(['name','email','service','message','sentAt','read'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.email is string && request.resource.data.email.size() <= 254
+        && request.resource.data.service is string && request.resource.data.service.size() <= 120
+        && request.resource.data.message is string && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 5000
+        && request.resource.data.read == false && request.resource.data.sentAt == request.time;
+    }
+  }
+}

@@ -58,80 +58,83 @@ class _RatesAdminTabState extends State<RatesAdminTab> {
   @override
   Widget build(BuildContext context) => StreamBuilder<List<RateEntry>>(
       stream: _rates,
-      builder: (context, snapshot) =>
-          ListView(padding: const EdgeInsets.all(24), children: [
-            const SectionHeading(
-                label: 'MANAGE / RATES',
-                title: 'Rates & services',
-                subtitle:
-                    'Add, edit or remove packages. Lower display order appears first in each category. Changes are published when saved.'),
-            const SizedBox(height: 20),
-            Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton.icon(
-                    onPressed: snapshot.hasData &&
-                            !snapshot.hasError &&
-                            !_deleting &&
-                            snapshot.data!.length < RatesService.maxEntries
-                        ? () => _edit()
-                        : null,
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add package'))),
-            const SizedBox(height: 20),
-            if (snapshot.hasError)
-              const ContentState(error: true)
-            else if (!snapshot.hasData)
-              const PageSkeleton()
-            else if (snapshot.data!.isEmpty)
-              const ContentState()
-            else
-              for (final category in RateEntry.categories) ...[
-                Text(category,
-                    style: Theme.of(context).textTheme.headlineMedium),
-                const SizedBox(height: 10),
-                for (final e
-                    in snapshot.data!.where((e) => e.category == category))
-                  Card(
-                      color: AppTheme.card,
-                      margin: const EdgeInsets.only(bottom: 12),
-                      child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(e.title,
-                                    style: const TextStyle(
-                                        color: AppTheme.white,
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w700)),
-                                Text(e.price,
-                                    style: const TextStyle(
-                                        color: AppTheme.accent,
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w700)),
-                                Text(e.description),
-                                Text('Display order: ${e.order}'),
-                                Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      IconButton(
-                                          tooltip: 'Edit package',
-                                          onPressed:
-                                              _deleting ? null : () => _edit(e),
-                                          icon:
-                                              const Icon(Icons.edit_outlined)),
-                                      IconButton(
-                                          tooltip: 'Remove package',
-                                          onPressed: _deleting
-                                              ? null
-                                              : () => _remove(e),
-                                          icon:
-                                              const Icon(Icons.delete_outline))
-                                    ]),
-                              ]))),
-                const SizedBox(height: 14),
-              ],
-          ]));
+      builder: (context, snapshot) => ListView(
+              padding: const EdgeInsets.all(24) + MediaQuery.paddingOf(context),
+              children: [
+                const SectionHeading(
+                    label: 'MANAGE / RATES',
+                    title: 'Rates & services',
+                    subtitle:
+                        'Add, edit or remove packages. Lower display order appears first in each category. Changes are published when saved.'),
+                const SizedBox(height: 20),
+                Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.icon(
+                        onPressed: snapshot.hasData &&
+                                !snapshot.hasError &&
+                                !_deleting &&
+                                snapshot.data!.length < RatesService.maxEntries
+                            ? () => _edit()
+                            : null,
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add package'))),
+                const SizedBox(height: 20),
+                if (snapshot.hasError)
+                  const ContentState(error: true)
+                else if (!snapshot.hasData)
+                  const PageSkeleton()
+                else if (snapshot.data!.isEmpty)
+                  const ContentState()
+                else
+                  for (final category in RateEntry.categories) ...[
+                    Text(category,
+                        style: Theme.of(context).textTheme.headlineMedium),
+                    const SizedBox(height: 10),
+                    for (final e
+                        in snapshot.data!.where((e) => e.category == category))
+                      Card(
+                          color: AppTheme.card,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(e.title,
+                                        style: const TextStyle(
+                                            color: AppTheme.white,
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w700)),
+                                    Text(e.price,
+                                        style: const TextStyle(
+                                            color: AppTheme.accent,
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w700)),
+                                    Text(e.description),
+                                    Text('Display order: ${e.order}'),
+                                    Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.end,
+                                        children: [
+                                          IconButton(
+                                              tooltip: 'Edit package',
+                                              onPressed: _deleting
+                                                  ? null
+                                                  : () => _edit(e),
+                                              icon: const Icon(
+                                                  Icons.edit_outlined)),
+                                          IconButton(
+                                              tooltip: 'Remove package',
+                                              onPressed: _deleting
+                                                  ? null
+                                                  : () => _remove(e),
+                                              icon: const Icon(
+                                                  Icons.delete_outline))
+                                        ]),
+                                  ]))),
+                    const SizedBox(height: 14),
+                  ],
+              ]));
 }
 
 class _RateEditor extends StatefulWidget {

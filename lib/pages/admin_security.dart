@@ -124,7 +124,7 @@ class _AdminSecurityTabState extends State<AdminSecurityTab> {
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(24) + MediaQuery.paddingOf(context),
         child: Align(
           alignment: Alignment.topLeft,
           child: ConstrainedBox(
@@ -187,13 +187,16 @@ class _AdminSecurityTabState extends State<AdminSecurityTab> {
                                     value != _next.text
                                 ? 'Passwords do not match'
                                 : null),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Show passwords'),
-                          value: _visible,
-                          onChanged: _busy
-                              ? null
-                              : (value) => setState(() => _visible = value),
+                        Material(
+                          type: MaterialType.transparency,
+                          child: SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Show passwords'),
+                            value: _visible,
+                            onChanged: _busy
+                                ? null
+                                : (value) => setState(() => _visible = value),
+                          ),
                         ),
                         const Text(
                             'Use a unique password of 12 or more characters. Your Firebase password policy still applies.'),

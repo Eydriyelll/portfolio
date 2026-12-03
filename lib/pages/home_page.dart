@@ -16,7 +16,7 @@ class HomePage extends StatelessWidget {
     final isMobile = size.width < 1024;
 
     return ListView(
-      padding: EdgeInsets.zero,
+      padding: EdgeInsets.zero + MediaQuery.paddingOf(context),
       children: [
         ConstrainedBox(
           constraints: BoxConstraints(

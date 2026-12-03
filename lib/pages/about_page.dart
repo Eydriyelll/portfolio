@@ -14,9 +14,10 @@ class AboutPage extends StatelessWidget {
 
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(
-        horizontal: PortfolioLayout.margin(context),
-        vertical: 64,
-      ),
+            horizontal: PortfolioLayout.margin(context),
+            vertical: 64,
+          ) +
+          MediaQuery.paddingOf(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

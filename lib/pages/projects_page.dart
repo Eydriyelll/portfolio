@@ -17,15 +17,20 @@ class ProjectsPage extends StatelessWidget {
       child: StreamBuilder<List<ProjectEntry>>(
         stream: FirebaseService.projectsStream(),
         builder: (context, snap) {
-          if (snap.hasError) return const ContentState(error: true);
-          if (!snap.hasData) return const PageSkeleton();
+          if (snap.hasError) {
+            return const SafeArea(child: ContentState(error: true));
+          }
+          if (!snap.hasData) {
+            return const SafeArea(child: PageSkeleton());
+          }
           final allProjects = snap.data ?? <ProjectEntry>[];
 
           return SingleChildScrollView(
             padding: EdgeInsets.symmetric(
-              horizontal: PortfolioLayout.margin(context),
-              vertical: 64,
-            ),
+                  horizontal: PortfolioLayout.margin(context),
+                  vertical: 64,
+                ) +
+                MediaQuery.paddingOf(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

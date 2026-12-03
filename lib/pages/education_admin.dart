@@ -40,61 +40,66 @@ class EducationAdminTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => StreamBuilder<List<EducationEntry>>(
       stream: FirebaseService.educationStream(),
-      builder: (context, snap) =>
-          ListView(padding: const EdgeInsets.all(24), children: [
-            const SectionHeading(
-                label: 'MANAGE / EDUCATION',
-                title: 'Education timeline',
-                subtitle:
-                    'Ongoing education first, then most recent completion dates.'),
-            const SizedBox(height: 20),
-            Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton.icon(
-                    onPressed: () => _edit(context),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add education'))),
-            const SizedBox(height: 20),
-            if (snap.hasError)
-              const ContentState(error: true)
-            else if (!snap.hasData)
-              const PageSkeleton()
-            else if (snap.data!.isEmpty)
-              const ContentState()
-            else
-              for (final e in snap.data!)
-                Card(
-                    color: AppTheme.card,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(e.period,
-                                  style:
-                                      const TextStyle(color: AppTheme.accent)),
-                              const SizedBox(height: 6),
-                              Text(e.school,
-                                  style: const TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w700)),
-                              Text('${e.degree} • ${e.level}',
-                                  style: const TextStyle(color: AppTheme.grey)),
-                              Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    IconButton(
-                                        tooltip: 'Edit education',
-                                        onPressed: () => _edit(context, e),
-                                        icon: const Icon(Icons.edit_outlined)),
-                                    IconButton(
-                                        tooltip: 'Remove education',
-                                        onPressed: () => _delete(context, e),
-                                        icon: const Icon(Icons.delete_outline))
-                                  ]),
-                            ]))),
-          ]));
+      builder: (context, snap) => ListView(
+              padding: const EdgeInsets.all(24) + MediaQuery.paddingOf(context),
+              children: [
+                const SectionHeading(
+                    label: 'MANAGE / EDUCATION',
+                    title: 'Education timeline',
+                    subtitle:
+                        'Ongoing education first, then most recent completion dates.'),
+                const SizedBox(height: 20),
+                Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.icon(
+                        onPressed: () => _edit(context),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add education'))),
+                const SizedBox(height: 20),
+                if (snap.hasError)
+                  const ContentState(error: true)
+                else if (!snap.hasData)
+                  const PageSkeleton()
+                else if (snap.data!.isEmpty)
+                  const ContentState()
+                else
+                  for (final e in snap.data!)
+                    Card(
+                        color: AppTheme.card,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(e.period,
+                                      style: const TextStyle(
+                                          color: AppTheme.accent)),
+                                  const SizedBox(height: 6),
+                                  Text(e.school,
+                                      style: const TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w700)),
+                                  Text('${e.degree} • ${e.level}',
+                                      style: const TextStyle(
+                                          color: AppTheme.grey)),
+                                  Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        IconButton(
+                                            tooltip: 'Edit education',
+                                            onPressed: () => _edit(context, e),
+                                            icon: const Icon(
+                                                Icons.edit_outlined)),
+                                        IconButton(
+                                            tooltip: 'Remove education',
+                                            onPressed: () =>
+                                                _delete(context, e),
+                                            icon: const Icon(
+                                                Icons.delete_outline))
+                                      ]),
+                                ]))),
+              ]));
 }
 
 class _EducationDialog extends StatefulWidget {

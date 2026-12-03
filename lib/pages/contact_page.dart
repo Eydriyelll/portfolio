@@ -24,7 +24,7 @@ class ContactPage extends StatelessWidget {
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting &&
               !snap.hasData) {
-            return const PageSkeleton();
+            return const SafeArea(child: PageSkeleton());
           }
           final c = snap.data ?? ContactData();
           final contactItems = [
@@ -67,7 +67,8 @@ class ContactPage extends StatelessWidget {
 
           return SingleChildScrollView(
             padding: EdgeInsets.symmetric(
-                horizontal: PortfolioLayout.margin(context), vertical: 64),
+                    horizontal: PortfolioLayout.margin(context), vertical: 64) +
+                MediaQuery.paddingOf(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

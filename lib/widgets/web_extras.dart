@@ -120,7 +120,7 @@ class LegalPage extends StatelessWidget {
   const LegalPage({super.key, required this.privacy});
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(24) + MediaQuery.paddingOf(context),
       child: Center(
           child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 780),

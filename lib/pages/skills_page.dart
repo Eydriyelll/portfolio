@@ -17,8 +17,12 @@ class SkillsPage extends StatelessWidget {
       child: StreamBuilder<List<SkillEntry>>(
         stream: FirebaseService.skillsStream(),
         builder: (context, snap) {
-          if (snap.hasError) return const ContentState(error: true);
-          if (!snap.hasData) return const PageSkeleton();
+          if (snap.hasError) {
+            return const SafeArea(child: ContentState(error: true));
+          }
+          if (!snap.hasData) {
+            return const SafeArea(child: PageSkeleton());
+          }
           final allSkills = snap.data ?? <SkillEntry>[];
 
           // Group by category
@@ -29,9 +33,10 @@ class SkillsPage extends StatelessWidget {
 
           return SingleChildScrollView(
             padding: EdgeInsets.symmetric(
-              horizontal: PortfolioLayout.margin(context),
-              vertical: 64,
-            ),
+                  horizontal: PortfolioLayout.margin(context),
+                  vertical: 64,
+                ) +
+                MediaQuery.paddingOf(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

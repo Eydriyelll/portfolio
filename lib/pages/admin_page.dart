@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import '../widgets/graphite.dart';
+import '../widgets/navigation_glass.dart';
 import '../widgets/animated_page_wrapper.dart';
 import 'education_admin.dart';
 import 'rates_admin.dart';
@@ -201,6 +202,8 @@ class _AdminShell extends StatefulWidget {
 
 class _AdminShellState extends State<_AdminShell> {
   int _tab = 0;
+  final _sectionSelectorFocus = FocusNode(debugLabel: 'Admin section selector');
+
   final _tabs = [
     'Photos',
     'Profile',
@@ -260,83 +263,350 @@ class _AdminShellState extends State<_AdminShell> {
         onTap: () => setState(() => _tab = i),
       ));
   @override
+  void dispose() {
+    _sectionSelectorFocus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final desktop = MediaQuery.of(context).size.width >= 1024;
     return SafeArea(
-        child: Column(children: [
-      Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(children: [
-            const Icon(Icons.dashboard_outlined, color: AppTheme.accent),
-            const SizedBox(width: 8),
-            const Expanded(
-                child: Text('Portfolio manager',
-                    style:
-                        TextStyle(fontWeight: FontWeight.w700, fontSize: 18))),
-            IconButton(
-                tooltip: 'View website',
-                onPressed: () => context.go('/'),
-                icon: const Icon(Icons.open_in_new)),
-            IconButton(
-                tooltip: 'Sign out',
-                onPressed: widget.onLogout,
-                icon: const Icon(Icons.logout)),
-          ])),
-      const Divider(height: 1),
-      if (!desktop)
-        Padding(
-            padding: const EdgeInsets.all(12),
-            child: DropdownButtonFormField<int>(
-                initialValue: _tab,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Manage section'),
-                items: [
-                  for (var i = 0; i < _tabs.length; i++)
-                    DropdownMenuItem(
-                        value: i,
-                        child: Row(children: [
-                          Icon(_icons[i], size: 18),
-                          const SizedBox(width: 10),
-                          Text(_tabs[i])
-                        ]))
-                ],
-                onChanged: (v) {
-                  if (v != null) setState(() => _tab = v);
-                })),
-      Expanded(
-          child: Row(children: [
-        if (desktop)
-          SizedBox(
-              width: 210,
-              child: ColoredBox(
-                  color: AppTheme.surface,
-                  child: ListView(children: [
-                    const Padding(
-                        padding: EdgeInsets.fromLTRB(20, 20, 10, 8),
-                        child: Text('CONTENT',
-                            style: TextStyle(
-                                color: AppTheme.grey,
-                                letterSpacing: 2,
-                                fontSize: 11))),
-                    for (var i = 0; i < _tabs.length; i++) _nav(i),
-                  ]))),
-        if (desktop) const VerticalDivider(width: 1),
-        Expanded(
-            child: LayoutBuilder(
-                builder: (context, constraints) => MediaQuery(
-                    data: MediaQuery.of(context).copyWith(
-                        size:
-                            Size(constraints.maxWidth, constraints.maxHeight)),
-                    child:
-                        KeyedSubtree(key: ValueKey(_tab), child: _content())))),
-      ])),
-    ]));
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: true,
+        appBar: PreferredSize(
+          preferredSize: Size.fromHeight(desktop ? 64 : 152),
+          child: Column(
+            children: [
+              SizedBox(
+                  height: 64,
+                  child: NavigationGlass(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      child: Row(children: [
+                        const Icon(Icons.dashboard_outlined,
+                            color: AppTheme.accent),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                            child: Text('Portfolio manager',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 18))),
+                        IconButton(
+                            tooltip: 'View website',
+                            onPressed: () => context.go('/'),
+                            icon: const Icon(Icons.open_in_new)),
+                        IconButton(
+                            tooltip: 'Sign out',
+                            onPressed: widget.onLogout,
+                            icon: const Icon(Icons.logout)),
+                      ]))),
+              if (!desktop)
+                SizedBox(
+                    height: 88,
+                    child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: NavigationGlass(
+                          radius: 12,
+                          child: _AdminSectionPicker(
+                            value: _tab,
+                            labels: _tabs,
+                            icons: _icons,
+                            focusNode: _sectionSelectorFocus,
+                            onChanged: (value) => setState(() => _tab = value),
+                          ),
+                        ))),
+            ],
+          ),
+        ),
+        body: Builder(
+            builder: (context) => Row(children: [
+                  if (desktop)
+                    SizedBox(
+                        width: 210,
+                        child: NavigationGlass(
+                            liveBlur: false,
+                            child: ListView(
+                                padding: MediaQuery.paddingOf(context),
+                                children: [
+                                  const Padding(
+                                      padding:
+                                          EdgeInsets.fromLTRB(20, 20, 10, 8),
+                                      child: Text('CONTENT',
+                                          style: TextStyle(
+                                              color: AppTheme.grey,
+                                              letterSpacing: 2,
+                                              fontSize: 11))),
+                                  for (var i = 0; i < _tabs.length; i++)
+                                    _nav(i),
+                                ]))),
+                  Expanded(
+                      child: LayoutBuilder(
+                          builder: (context, constraints) => MediaQuery(
+                              data: MediaQuery.of(context).copyWith(
+                                  size: Size(constraints.maxWidth,
+                                      constraints.maxHeight)),
+                              child: KeyedSubtree(
+                                  key: ValueKey(_tab), child: _content())))),
+                ])),
+      ),
+    );
   }
 }
 
 // ═══════════════════════════════════════════════════════════════
 // PHOTOS TAB
 // ═══════════════════════════════════════════════════════════════
+
+// Anchored mobile admin menu. Keep the public and admin glass shells intact.
+class _AdminSectionPicker extends StatefulWidget {
+  const _AdminSectionPicker({
+    required this.value,
+    required this.labels,
+    required this.icons,
+    required this.onChanged,
+    this.focusNode,
+  });
+
+  final int value;
+  final List<String> labels;
+  final List<IconData> icons;
+  final ValueChanged<int> onChanged;
+  final FocusNode? focusNode;
+
+  @override
+  State<_AdminSectionPicker> createState() => _AdminSectionPickerState();
+}
+
+class _AdminSectionPickerState extends State<_AdminSectionPicker> {
+  final _localFocus = FocusNode(debugLabel: 'Admin section picker');
+  bool _open = false;
+
+  FocusNode get _focus => widget.focusNode ?? _localFocus;
+
+  @override
+  void dispose() {
+    _localFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _showOptions() async {
+    if (_open) {
+      return;
+    }
+    final box = context.findRenderObject();
+    final overlay = Navigator.of(context, rootNavigator: true)
+        .overlay
+        ?.context
+        .findRenderObject();
+    if (box is! RenderBox || overlay is! RenderBox || !box.hasSize) {
+      return;
+    }
+    final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
+    final anchor = origin & box.size;
+    final labels = List<String>.of(widget.labels);
+    final icons = List<IconData>.of(widget.icons);
+    final selected = widget.value;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+    setState(() => _open = true);
+    _focus.unfocus();
+    int? result;
+    try {
+      result = await showGeneralDialog<int>(
+        context: context,
+        useRootNavigator: true,
+        barrierDismissible: true,
+        barrierLabel:
+            MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        barrierColor: Colors.transparent,
+        transitionDuration: duration,
+        pageBuilder: (menuContext, animation, secondaryAnimation) => Material(
+          color: const Color(0xF51A1A1A),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: Color(0x1FFFFFFF)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          elevation: 3,
+          shadowColor: Colors.black54,
+          child: FocusTraversalGroup(
+            child: SingleChildScrollView(
+              primary: false,
+              padding: const EdgeInsets.all(4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < labels.length; i++)
+                    TextButton(
+                      style: ButtonStyle(
+                        alignment: Alignment.centerLeft,
+                        minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+                        padding: const WidgetStatePropertyAll(
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: WidgetStatePropertyAll(
+                          RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
+                        foregroundColor: WidgetStatePropertyAll(
+                          i == selected ? AppTheme.accent : AppTheme.white,
+                        ),
+                        backgroundColor: WidgetStatePropertyAll(
+                          i == selected
+                              ? const Color(0x20FE5101)
+                              : Colors.transparent,
+                        ),
+                        overlayColor:
+                            WidgetStateProperty.resolveWith<Color?>((states) {
+                          if (states.contains(WidgetState.focused)) {
+                            return const Color(0x20FFFFFF);
+                          }
+                          if (states.contains(WidgetState.hovered) ||
+                              states.contains(WidgetState.pressed)) {
+                            return const Color(0x12FFFFFF);
+                          }
+                          return Colors.transparent;
+                        }),
+                      ),
+                      onPressed: () => Navigator.of(menuContext).pop(i),
+                      child: Semantics(
+                        selected: i == selected,
+                        child: Row(children: [
+                          Icon(icons[i], size: 18),
+                          const SizedBox(width: 10),
+                          Expanded(
+                              child: Text(labels[i],
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis)),
+                          if (i == selected) const Icon(Icons.check, size: 18),
+                        ]),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        transitionBuilder:
+            (routeContext, animation, secondaryAnimation, child) {
+          return LayoutBuilder(builder: (context, constraints) {
+            final media = MediaQuery.of(context);
+            final viewportWidth = constraints.maxWidth;
+            final viewportHeight = constraints.maxHeight;
+            final minLeft = media.padding.left;
+            final maxRight = viewportWidth - media.padding.right;
+            final width = anchor.width
+                .clamp(0.0, (maxRight - minLeft).clamp(0.0, viewportWidth))
+                .toDouble();
+            final left = anchor.left
+                .clamp(
+                    minLeft, (maxRight - width).clamp(minLeft, viewportWidth))
+                .toDouble();
+            final bottom = (viewportHeight -
+                    media.padding.bottom -
+                    media.viewInsets.bottom -
+                    8)
+                .clamp(0.0, viewportHeight)
+                .toDouble();
+            final top = (anchor.bottom + 4).clamp(0.0, bottom).toDouble();
+            final maxHeight = (bottom - top).clamp(0.0, 360.0).toDouble();
+            final progress = Curves.easeOutCubic
+                .transform(animation.value.clamp(0.0, 1.0).toDouble());
+            return Stack(children: [
+              if (width > 0 && maxHeight > 0)
+                Positioned(
+                  left: left,
+                  top: top,
+                  width: width,
+                  child: ClipRect(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      heightFactor: progress,
+                      child: SizedBox(
+                        width: width,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: maxHeight),
+                          child: child,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ]);
+          });
+        },
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _open = false);
+        _focus.unfocus();
+      }
+    }
+    if (!mounted || result == null) {
+      return;
+    }
+    widget.onChanged(result);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Manage section',
+      expanded: _open,
+      child: SizedBox(
+        width: double.infinity,
+        child: TextButton(
+          focusNode: _focus,
+          style: ButtonStyle(
+            alignment: Alignment.centerLeft,
+            minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+            padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 16, vertical: 4)),
+            shape: WidgetStatePropertyAll(RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12))),
+            backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+            foregroundColor: const WidgetStatePropertyAll(AppTheme.white),
+            overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+              if (states.contains(WidgetState.focused)) {
+                return const Color(0x1FFFFFFF);
+              }
+              if (states.contains(WidgetState.hovered) ||
+                  states.contains(WidgetState.pressed)) {
+                return const Color(0x0FFFFFFF);
+              }
+              return Colors.transparent;
+            }),
+          ),
+          onPressed: _showOptions,
+          child: Row(children: [
+            Icon(widget.icons[widget.value], size: 18),
+            const SizedBox(width: 10),
+            Expanded(
+                child: Text(widget.labels[widget.value],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w600))),
+            AnimatedRotation(
+              turns: _open ? .5 : 0,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              child:
+                  const Icon(Icons.arrow_drop_down, color: Color(0xFFB0B0B0)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class _PhotosTab extends StatefulWidget {
   const _PhotosTab();
   @override
@@ -415,7 +685,8 @@ class _PhotosTabState extends State<_PhotosTab> {
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
-        padding: EdgeInsets.all(isMobile ? 20 : 32),
+        padding:
+            EdgeInsets.all(isMobile ? 20 : 32) + MediaQuery.paddingOf(context),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const _SectionTitle(
               title: 'Upload Photos',
@@ -548,7 +819,8 @@ class _ProfileTabState extends State<_ProfileTab> {
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
-        padding: EdgeInsets.all(isMobile ? 20 : 32),
+        padding:
+            EdgeInsets.all(isMobile ? 20 : 32) + MediaQuery.paddingOf(context),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const _SectionTitle(
               title: 'Profile Photo',
@@ -758,7 +1030,8 @@ class _SkillsTabState extends State<_SkillsTab> {
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
-        padding: EdgeInsets.all(isMobile ? 20 : 32),
+        padding:
+            EdgeInsets.all(isMobile ? 20 : 32) + MediaQuery.paddingOf(context),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _SectionTitle(
               title: _editing != null ? 'Edit Skill' : 'Add Skill',
@@ -970,7 +1243,8 @@ class _CertsTabState extends State<_CertsTab> {
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
-        padding: EdgeInsets.all(isMobile ? 20 : 32),
+        padding:
+            EdgeInsets.all(isMobile ? 20 : 32) + MediaQuery.paddingOf(context),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _SectionTitle(
               title: _editing != null ? 'Edit Certificate' : 'Add Certificate',
@@ -1228,7 +1502,8 @@ class _ProjectsTabState extends State<_ProjectsTab> {
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
-        padding: EdgeInsets.all(isMobile ? 20 : 32),
+        padding:
+            EdgeInsets.all(isMobile ? 20 : 32) + MediaQuery.paddingOf(context),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _SectionTitle(
               title: _editing != null ? 'Edit Project' : 'Add Project',
@@ -1451,7 +1726,8 @@ class _DesignsTabState extends State<_DesignsTab> {
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
-        padding: EdgeInsets.all(isMobile ? 20 : 32),
+        padding:
+            EdgeInsets.all(isMobile ? 20 : 32) + MediaQuery.paddingOf(context),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const _SectionTitle(
               title: 'Upload Designs & Presentations',
@@ -1621,7 +1897,8 @@ class _HobbiesTabState extends State<_HobbiesTab> {
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 1024;
     return SingleChildScrollView(
-        padding: EdgeInsets.all(isMobile ? 20 : 32),
+        padding:
+            EdgeInsets.all(isMobile ? 20 : 32) + MediaQuery.paddingOf(context),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _SectionTitle(
               title: _editing != null ? 'Edit Hobby' : 'Add Hobby',
@@ -1705,7 +1982,8 @@ class _ReviewsTab extends StatelessWidget {
       builder: (_, snap) {
         final items = snap.data ?? [];
         return SingleChildScrollView(
-          padding: EdgeInsets.all(isMobile ? 20 : 32),
+          padding: EdgeInsets.all(isMobile ? 20 : 32) +
+              MediaQuery.paddingOf(context),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const _SectionTitle(
@@ -1926,7 +2204,8 @@ class _FaqsTabState extends State<_FaqsTab> {
             category: categories.contains(_filter) ? _filter : '',
             query: _searchCtrl.text);
         return SingleChildScrollView(
-          padding: EdgeInsets.all(compact ? 20 : 32),
+          padding:
+              EdgeInsets.all(compact ? 20 : 32) + MediaQuery.paddingOf(context),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _SectionTitle(
@@ -2124,7 +2403,8 @@ class _ContactTabState extends State<_ContactTab> {
               CircularProgressIndicator(color: AppTheme.white, strokeWidth: 1));
     }
     return SingleChildScrollView(
-        padding: EdgeInsets.all(isMobile ? 20 : 32),
+        padding:
+            EdgeInsets.all(isMobile ? 20 : 32) + MediaQuery.paddingOf(context),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const _SectionTitle(
               title: 'Update Contact Info',
@@ -2599,7 +2879,8 @@ class _MessagesTab extends StatelessWidget {
         final unread = messages.where((m) => !m.read).length;
 
         return SingleChildScrollView(
-          padding: EdgeInsets.all(isMobile ? 20 : 32),
+          padding: EdgeInsets.all(isMobile ? 20 : 32) +
+              MediaQuery.paddingOf(context),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [

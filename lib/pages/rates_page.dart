@@ -18,7 +18,8 @@ class _RatesPageState extends State<RatesPage> {
       stream: _rates,
       builder: (context, snapshot) => SingleChildScrollView(
             padding: EdgeInsets.symmetric(
-                horizontal: PortfolioLayout.margin(context), vertical: 48),
+                    horizontal: PortfolioLayout.margin(context), vertical: 48) +
+                MediaQuery.paddingOf(context),
             child: Center(
                 child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1200),

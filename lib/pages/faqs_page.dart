@@ -29,10 +29,10 @@ class _FaqsPageState extends State<FaqsPage> {
           streamFactory: FirebaseService.faqsStream,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return const ContentState(error: true);
+              return const SafeArea(child: ContentState(error: true));
             }
             if (!snapshot.hasData) {
-              return const PageSkeleton();
+              return const SafeArea(child: PageSkeleton());
             }
             final items = snapshot.data!;
             final matches = filterFaqs(items, query: _query);
@@ -43,6 +43,8 @@ class _FaqsPageState extends State<FaqsPage> {
             ];
             final showSearch = items.length >= 8 || _query.isNotEmpty;
             return CustomScrollView(slivers: [
+              SliverToBoxAdapter(
+                  child: SizedBox(height: MediaQuery.paddingOf(context).top)),
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(PortfolioLayout.margin(context),
                     64, PortfolioLayout.margin(context), 0),
@@ -121,6 +123,9 @@ class _FaqsPageState extends State<FaqsPage> {
                       ]);
                 }, childCount: results.length)),
               ),
+              SliverToBoxAdapter(
+                  child:
+                      SizedBox(height: MediaQuery.paddingOf(context).bottom)),
             ]);
           },
         ),

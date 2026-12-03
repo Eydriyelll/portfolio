@@ -21,14 +21,19 @@ class HobbiesPage extends StatelessWidget {
       child: StreamBuilder<List<HobbyEntry>>(
         stream: FirebaseService.hobbiesStream(),
         builder: (context, snap) {
-          if (snap.hasError) return const ContentState(error: true);
-          if (!snap.hasData) return const PageSkeleton();
+          if (snap.hasError) {
+            return const SafeArea(child: ContentState(error: true));
+          }
+          if (!snap.hasData) {
+            return const SafeArea(child: PageSkeleton());
+          }
           final hobbies = snap.data!;
           return SingleChildScrollView(
             padding: EdgeInsets.symmetric(
-              horizontal: PortfolioLayout.margin(context),
-              vertical: 64,
-            ),
+                  horizontal: PortfolioLayout.margin(context),
+                  vertical: 64,
+                ) +
+                MediaQuery.paddingOf(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

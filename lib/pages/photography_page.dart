@@ -22,6 +22,9 @@ class PhotographyPage extends StatelessWidget {
 
         return CustomScrollView(
           slivers: [
+            SliverToBoxAdapter(
+                child: SizedBox(height: MediaQuery.paddingOf(context).top)),
+
             // Header — fully scrollable with the content
             SliverToBoxAdapter(
               child: Padding(
@@ -81,6 +84,8 @@ class PhotographyPage extends StatelessWidget {
               _MasonrySliver(photos: photos, hPad: hPad),
 
             const SliverToBoxAdapter(child: SizedBox(height: 80)),
+            SliverToBoxAdapter(
+                child: SizedBox(height: MediaQuery.paddingOf(context).bottom)),
           ],
         );
       },

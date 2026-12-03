@@ -319,8 +319,12 @@ class FirebaseService {
 
   static Future<String?> updateFaq(String id, FaqEntry f) async {
     try {
-      await _db.collection('faqs').doc(id).update(
-          {'question': f.question, 'answer': f.answer, 'order': f.order});
+      await _db.collection('faqs').doc(id).update({
+        'question': f.question,
+        'answer': f.answer,
+        'order': f.order,
+        'category': f.category
+      });
       return null;
     } catch (e) {
       return e.toString();
@@ -620,18 +624,28 @@ class FaqEntry {
   final String question;
   final String answer;
   final int order;
+  final String category;
 
   FaqEntry(
       {this.docId,
       required this.question,
       required this.answer,
-      this.order = 99});
+      this.order = 99,
+      String category = 'General'})
+      : category = normalizeCategory(category);
+
+  static String normalizeCategory(Object? value) {
+    final name =
+        value is String ? value.trim().replaceAll(RegExp(r'\s+'), ' ') : '';
+    return name.isEmpty || name.toLowerCase() == 'general' ? 'General' : name;
+  }
 
   factory FaqEntry.fromDoc(DocumentSnapshot d) {
     final m = d.data() as Map<String, dynamic>;
     return FaqEntry(
       docId: d.id,
       question: m['question'] ?? '',
+      category: normalizeCategory(m['category']),
       answer: m['answer'] ?? '',
       order: (m['order'] ?? 99).toInt(),
     );
@@ -641,6 +655,7 @@ class FaqEntry {
         'question': question,
         'answer': answer,
         'order': order,
+        'category': category,
         'createdAt': FieldValue.serverTimestamp(),
       };
 }

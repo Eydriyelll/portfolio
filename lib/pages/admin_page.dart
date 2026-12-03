@@ -15,6 +15,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/cloudinary_service.dart';
 import '../services/firebase_service.dart';
+import '../services/faq_categories.dart';
 import '../theme/app_theme.dart';
 import '../theme/portfolio_ux.dart';
 
@@ -1740,6 +1741,7 @@ class _ReviewsTab extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════
 class _FaqsTab extends StatefulWidget {
   const _FaqsTab();
+
   @override
   State<_FaqsTab> createState() => _FaqsTabState();
 }
@@ -1748,73 +1750,135 @@ class _FaqsTabState extends State<_FaqsTab> {
   final _questionCtrl = TextEditingController();
   final _answerCtrl = TextEditingController();
   final _orderCtrl = TextEditingController(text: '99');
+  final _categoryCtrl = TextEditingController(text: 'General');
+  late final Stream<List<FaqEntry>> _faqs = FirebaseService.faqsStream();
+  final _searchCtrl = TextEditingController();
   FaqEntry? _editing;
+  String _filter = '';
+  bool _busy = false;
+  final _formKey = GlobalKey<FormState>();
+  final _editorKey = GlobalKey();
 
-  void _snack(String msg, {bool isError = false, bool isSuccess = false}) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Semantics(
-            liveRegion: true,
-            child: Row(children: [
-              Icon(
-                  isError
-                      ? Icons.error_outline
-                      : isSuccess
-                          ? Icons.check_circle_outline
-                          : Icons.info_outline,
-                  color: isError
-                      ? PortfolioUx.error
-                      : isSuccess
-                          ? PortfolioUx.success
-                          : PortfolioUx.information,
-                  size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                  child:
-                      Text(msg, style: const TextStyle(color: AppTheme.white)))
-            ])),
-        backgroundColor: AppTheme.surface,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(
-                color: isError ? const Color(0xFFFF5555) : AppTheme.border)),
-      ));
+  void _snack(String message, {bool error = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Semantics(liveRegion: true, child: Text(message)),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: error ? const Color(0xFF982A32) : AppTheme.surface,
+    ));
+  }
 
-  Future<void> _save() async {
-    final question = _questionCtrl.text.trim();
-    final answer = _answerCtrl.text.trim();
-    final order = int.tryParse(_orderCtrl.text.trim()) ?? 99;
-    if (question.isEmpty || answer.isEmpty) {
-      _snack('Question and answer are required.', isError: true);
-      return;
-    }
-    String? err;
-    if (_editing != null) {
-      err = await FirebaseService.updateFaq(_editing!.docId!,
-          FaqEntry(question: question, answer: answer, order: order));
-      if (err == null) {
-        setState(() => _editing = null);
-        _snack('FAQ updated', isSuccess: true);
-      }
-    } else {
-      err = await FirebaseService.addFaq(
-          FaqEntry(question: question, answer: answer, order: order));
-      if (err == null) _snack('FAQ added', isSuccess: true);
-    }
-    if (err != null) {
-      _snack('Error: $err', isError: true);
-      return;
-    }
+  void _reset() {
+    _editing = null;
     _questionCtrl.clear();
     _answerCtrl.clear();
     _orderCtrl.text = '99';
+    _categoryCtrl.text = 'General';
   }
 
-  void _startEdit(FaqEntry f) {
-    setState(() => _editing = f);
-    _questionCtrl.text = f.question;
-    _answerCtrl.text = f.answer;
-    _orderCtrl.text = f.order.toString();
+  Future<void> _save(List<FaqEntry> items) async {
+    if (_busy || !_formKey.currentState!.validate()) {
+      return;
+    }
+    final entered = FaqEntry.normalizeCategory(_categoryCtrl.text);
+    final matching = faqCategoryNames(items)
+        .where((name) => name.toLowerCase() == entered.toLowerCase());
+    final category = matching.isEmpty ? entered : matching.first;
+    final entry = FaqEntry(
+      question: _questionCtrl.text.trim(),
+      answer: _answerCtrl.text.trim(),
+      order: int.parse(_orderCtrl.text.trim()),
+      category: category,
+    );
+    final id = _editing?.docId;
+    setState(() => _busy = true);
+    String? error;
+    try {
+      error = id == null
+          ? await FirebaseService.addFaq(entry)
+          : await FirebaseService.updateFaq(id, entry);
+    } catch (_) {
+      error = 'Save failed';
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _busy = false;
+      if (error == null) {
+        _reset();
+      }
+    });
+    _snack(
+        error == null
+            ? (id == null ? 'FAQ added' : 'FAQ updated')
+            : 'Could not save FAQ. Check your connection and permissions, then retry.',
+        error: error != null);
+  }
+
+  void _startEdit(FaqEntry entry) {
+    if (_busy) {
+      return;
+    }
+    setState(() {
+      _editing = entry;
+      _questionCtrl.text = entry.question;
+      _answerCtrl.text = entry.answer;
+      _orderCtrl.text = entry.order.toString();
+      _categoryCtrl.text = entry.category;
+    });
+    final editor = _editorKey.currentContext;
+    if (editor != null) {
+      Scrollable.ensureVisible(editor, duration: Duration.zero);
+    }
+  }
+
+  Future<void> _remove(FaqEntry entry) async {
+    if (_busy || entry.docId == null) {
+      return;
+    }
+    setState(() => _busy = true);
+    final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+              title: const Text('Remove FAQ?'),
+              content: Text(
+                  'This removes “${entry.question}” from the public website.'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(dialog, false),
+                    child: const Text('Cancel')),
+                FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFB4232C),
+                        foregroundColor: Colors.white),
+                    onPressed: () => Navigator.pop(dialog, true),
+                    child: const Text('Remove FAQ')),
+              ],
+            ));
+    if (!mounted) {
+      return;
+    }
+    if (confirmed != true) {
+      setState(() => _busy = false);
+      return;
+    }
+    String? error;
+    try {
+      error = await FirebaseService.removeFaq(entry.docId!);
+    } catch (_) {
+      error = 'Remove failed';
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _busy = false;
+      if (error == null && _editing?.docId == entry.docId) {
+        _reset();
+      }
+    });
+    _snack(error == null ? 'FAQ removed' : 'Could not remove FAQ. Try again.',
+        error: error != null);
   }
 
   @override
@@ -1822,83 +1886,160 @@ class _FaqsTabState extends State<_FaqsTab> {
     _questionCtrl.dispose();
     _answerCtrl.dispose();
     _orderCtrl.dispose();
+    _categoryCtrl.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
+  Widget _field(TextEditingController controller, String label,
+          {int lines = 1,
+          int? limit,
+          String? Function(String?)? validator,
+          TextInputType? keyboard}) =>
+      TextFormField(
+        controller: controller,
+        enabled: !_busy,
+        maxLines: lines,
+        maxLength: limit,
+        keyboardType: keyboard,
+        validator: validator,
+        decoration:
+            InputDecoration(labelText: label, alignLabelWithHint: lines > 1),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.of(context).size.width < 1024;
-    return SingleChildScrollView(
-        padding: EdgeInsets.all(isMobile ? 20 : 32),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _SectionTitle(
-              title: _editing != null ? 'Edit FAQ' : 'Add FAQ',
-              sub: 'Questions appear on the public FAQs page'),
-          if (_editing != null)
-            _EditingBanner(
-                label: 'Editing: ${_editing!.question}',
-                onCancel: () {
-                  setState(() => _editing = null);
-                  _questionCtrl.clear();
-                  _answerCtrl.clear();
-                  _orderCtrl.text = '99';
-                }),
-          const SizedBox(height: 16),
-          const _FieldLabel('Question'),
-          _StyledTextField(
-              controller: _questionCtrl, hint: 'How do I book a session?'),
-          const SizedBox(height: 10),
-          const _FieldLabel('Answer'),
-          _StyledTextField(
-              controller: _answerCtrl,
-              hint: 'Short answer for visitors',
-              maxLines: 3),
-          const SizedBox(height: 10),
-          const _FieldLabel('Order'),
-          _StyledTextField(controller: _orderCtrl, hint: '99'),
-          const SizedBox(height: 6),
-          const Text(
-            'Lower numbers appear first. Use this to control the display order on the public FAQ page.',
-            style: TextStyle(color: AppTheme.grey, fontSize: 12, height: 1.4),
-          ),
-          const SizedBox(height: 20),
-          _SaveButton(
-              label: _editing != null ? 'Update FAQ' : 'Add FAQ', onTap: _save),
-          const SizedBox(height: 40),
-          const _SectionTitle(
-              title: 'All FAQs', sub: 'Tap the edit icon to update or delete'),
-          const SizedBox(height: 16),
-          StreamBuilder<List<FaqEntry>>(
-            stream: FirebaseService.faqsStream(),
-            builder: (_, snap) {
-              final items = snap.data ?? [];
-              if (items.isEmpty) return const _EmptyBox(label: 'No FAQs yet');
-              return Column(
-                  children: items
-                      .map((f) => _EditableRow(
-                            label: f.question,
-                            sublabel: f.answer,
-                            onEdit: () => _startEdit(f),
-                            onDelete: () async {
-                              final ok = await showDialog<bool>(
-                                      context: context,
-                                      builder: (_) => const _ConfirmDialog(
-                                          message: 'Remove this FAQ?')) ??
-                                  false;
-                              if (ok) await FirebaseService.removeFaq(f.docId!);
-                            },
-                          ))
-                      .toList());
-            },
-          ),
-          const SizedBox(height: 60),
-        ]));
+    final compact = MediaQuery.sizeOf(context).width < 1024;
+    return StreamBuilder<List<FaqEntry>>(
+      stream: _faqs,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(
+              child: Text('Could not load FAQs. Reopen this tab to retry.'));
+        }
+        if (!snapshot.hasData) {
+          return const PageSkeleton();
+        }
+        final items = snapshot.data!;
+        final categories = faqCategoryNames(items);
+        final visible = filterFaqs(items,
+            category: categories.contains(_filter) ? _filter : '',
+            query: _searchCtrl.text);
+        return SingleChildScrollView(
+          padding: EdgeInsets.all(compact ? 20 : 32),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _SectionTitle(
+                title: _editing == null ? 'Add FAQ' : 'Edit FAQ',
+                sub: 'Choose an existing category or type a new one.'),
+            const SizedBox(height: 16),
+            Form(
+                key: _formKey,
+                child: Column(
+                    key: _editorKey,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _field(_categoryCtrl, 'Category',
+                          limit: 60,
+                          validator: (value) => (value ?? '').trim().isEmpty
+                              ? 'Enter a category name'
+                              : null),
+                      const SizedBox(height: 8),
+                      if (categories.isNotEmpty) ...[
+                        const Text('Existing categories',
+                            style: TextStyle(color: AppTheme.grey)),
+                        const SizedBox(height: 8),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          for (final category in categories)
+                            ActionChip(
+                                label: Text(category),
+                                onPressed: _busy
+                                    ? null
+                                    : () => setState(
+                                        () => _categoryCtrl.text = category)),
+                        ]),
+                        const SizedBox(height: 8),
+                      ],
+                      const Text(
+                          'New categories appear when their first FAQ is saved.',
+                          style: TextStyle(color: AppTheme.grey)),
+                      const SizedBox(height: 24),
+                      _field(_questionCtrl, 'Question',
+                          lines: 2,
+                          validator: (value) => (value ?? '').trim().isEmpty
+                              ? 'Enter a question'
+                              : null),
+                      const SizedBox(height: 24),
+                      _field(_answerCtrl, 'Answer',
+                          lines: 5,
+                          validator: (value) => (value ?? '').trim().isEmpty
+                              ? 'Enter an answer'
+                              : null),
+                      const SizedBox(height: 24),
+                      _field(_orderCtrl, 'Order',
+                          keyboard: TextInputType.number,
+                          validator: (value) =>
+                              int.tryParse((value ?? '').trim()) == null
+                                  ? 'Enter a whole number'
+                                  : null),
+                      const SizedBox(height: 8),
+                      const Text('Lower numbers appear first.',
+                          style: TextStyle(color: AppTheme.grey)),
+                      const SizedBox(height: 24),
+                      Wrap(spacing: 12, runSpacing: 8, children: [
+                        FilledButton(
+                            onPressed: _busy ? null : () => _save(items),
+                            child: Text(_busy
+                                ? 'Working…'
+                                : _editing == null
+                                    ? 'Add FAQ'
+                                    : 'Save changes')),
+                        if (_editing != null)
+                          OutlinedButton(
+                              onPressed: _busy ? null : () => setState(_reset),
+                              child: const Text('Cancel')),
+                      ]),
+                    ])),
+            const SizedBox(height: 40),
+            _SectionTitle(
+                title: 'All FAQs',
+                sub:
+                    '${items.length} questions · ${categories.length} categories'),
+            const SizedBox(height: 16),
+            TextField(
+                controller: _searchCtrl,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                    labelText: 'Search FAQs', prefixIcon: Icon(Icons.search))),
+            const SizedBox(height: 16),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              ChoiceChip(
+                  label: const Text('All'),
+                  selected: _filter.isEmpty || !categories.contains(_filter),
+                  onSelected: (_) => setState(() => _filter = '')),
+              for (final category in categories)
+                ChoiceChip(
+                    label: Text(category),
+                    selected: _filter == category,
+                    onSelected: (_) => setState(() => _filter = category)),
+            ]),
+            const SizedBox(height: 16),
+            if (visible.isEmpty) const _EmptyBox(label: 'No matching FAQs'),
+            for (final entry in visible)
+              _EditableRow(
+                  label: entry.question,
+                  sublabel: '${entry.category} · ${entry.answer}',
+                  onEdit: () => _startEdit(entry),
+                  onDelete: () => _remove(entry)),
+            const SizedBox(height: 60),
+          ]),
+        );
+      },
+    );
   }
 }
 
-// ═══════════════════════════════════════════════════════════════
 // CONTACT TAB
-// ═══════════════════════════════════════════════════════════════
 class _ContactTab extends StatefulWidget {
   const _ContactTab();
   @override

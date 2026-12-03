@@ -23,7 +23,7 @@ class AboutPage extends StatelessWidget {
           const _PageLabel(label: 'ABOUT ME'),
           const SizedBox(height: 16),
           Text(
-            'The person\nbehind the screen.',
+            'About',
             style: Theme.of(context)
                 .textTheme
                 .displaySmall

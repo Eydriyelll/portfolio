@@ -90,8 +90,7 @@ class _AdminSecurityTabState extends State<AdminSecurityTab> {
       setState(() {
         _visible = false;
         _success = true;
-        _message =
-            'Password updated. Use your new password the next time you sign in.';
+        _message = 'Password updated. Use your new password to sign in.';
       });
     } on FirebaseAuthException catch (error) {
       if (mounted) setState(() => _message = _errorText(error));
@@ -120,6 +119,7 @@ class _AdminSecurityTabState extends State<AdminSecurityTab> {
         autofillHints: [autofillHint],
         decoration: InputDecoration(labelText: label),
         validator: validator,
+        autovalidateMode: AutovalidateMode.onUnfocus,
       );
 
   @override

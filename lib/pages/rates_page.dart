@@ -27,7 +27,7 @@ class _RatesPageState extends State<RatesPage> {
                       children: [
                         const SectionHeading(
                             label: 'SERVICES / RATES',
-                            title: 'Let’s create something.',
+                            title: 'Rates',
                             subtitle:
                                 'Website development and event photography. All rates are in Philippine pesos (PHP).'),
                         const SizedBox(height: 32),
@@ -135,6 +135,6 @@ class _RateCard extends StatelessWidget {
                           'service': entry.category,
                           'package': entry.title
                         }).toString()),
-                child: const Text('Inquire about this package'))),
+                child: const Text('Inquire about package'))),
       ]));
 }

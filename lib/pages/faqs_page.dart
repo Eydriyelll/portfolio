@@ -5,8 +5,21 @@ import '../theme/app_theme.dart';
 import '../widgets/animated_page_wrapper.dart';
 import '../widgets/portfolio_layout.dart';
 
-class FaqsPage extends StatelessWidget {
+class FaqsPage extends StatefulWidget {
   const FaqsPage({super.key});
+  @override
+  State<FaqsPage> createState() => _FaqsPageState();
+}
+
+class _FaqsPageState extends State<FaqsPage> {
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -17,6 +30,14 @@ class FaqsPage extends StatelessWidget {
           if (snap.hasError) return const ContentState(error: true);
           if (!snap.hasData) return const PageSkeleton();
           final faqs = snap.data ?? const <FaqEntry>[];
+          final showSearch = faqs.length >= 8;
+          final results = !showSearch || _query.isEmpty
+              ? faqs
+              : faqs
+                  .where((faq) => '${faq.question} ${faq.answer}'
+                      .toLowerCase()
+                      .contains(_query))
+                  .toList();
           return SingleChildScrollView(
             padding: EdgeInsets.symmetric(
                 horizontal: PortfolioLayout.margin(context), vertical: 64),
@@ -24,8 +45,33 @@ class FaqsPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SectionHeading(
-                    label: 'FAQS', title: 'Questions I hear most often.'),
+                    label: 'FAQS',
+                    title: 'FAQs',
+                    subtitle: 'Questions I hear most often.'),
                 const SizedBox(height: 24),
+                if (showSearch) ...[
+                  TextField(
+                    controller: _search,
+                    textInputAction: TextInputAction.search,
+                    onChanged: (value) =>
+                        setState(() => _query = value.trim().toLowerCase()),
+                    decoration: InputDecoration(
+                      labelText: 'Search FAQs',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _query.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              onPressed: () {
+                                _search.clear();
+                                setState(() => _query = '');
+                              },
+                              icon: const Icon(Icons.clear),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
                 if (faqs.isEmpty)
                   Container(
                     width: double.infinity,
@@ -38,9 +84,14 @@ class FaqsPage extends StatelessWidget {
                     child: const Text('No frequently asked questions yet.',
                         style: TextStyle(color: AppTheme.grey, fontSize: 13)),
                   )
+                else if (results.isEmpty)
+                  const Text('No matching FAQs. Try another search.')
                 else
-                  ...faqs.asMap().entries.map(
-                      (entry) => _FaqCard(faq: entry.value, index: entry.key)),
+                  ...results.asMap().entries.map((entry) => KeyedSubtree(
+                        key:
+                            ValueKey(entry.value.docId ?? entry.value.question),
+                        child: _FaqCard(faq: entry.value, index: entry.key),
+                      )),
                 const SizedBox(height: 80),
               ],
             ),

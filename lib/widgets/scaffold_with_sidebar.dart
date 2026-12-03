@@ -4,6 +4,7 @@ import '../theme/app_theme.dart';
 import 'graphite.dart';
 import 'web_extras.dart';
 import 'portfolio_layout.dart';
+import 'portfolio_assistant_button.dart';
 
 class ScaffoldWithSidebar extends StatelessWidget {
   final Widget child;
@@ -100,6 +101,20 @@ class ScaffoldWithSidebar extends StatelessWidget {
                     horizontal: PortfolioLayout.margin(context), vertical: 10),
                 child: Row(
                   children: [
+                    if (!desktop &&
+                        location != '/' &&
+                        !_mobileItems.any((item) => _active(location, item)))
+                      IconButton(
+                        tooltip: context.canPop() ? 'Go back' : 'Back to Home',
+                        onPressed: () {
+                          if (context.canPop()) {
+                            context.pop();
+                          } else {
+                            context.go('/');
+                          }
+                        },
+                        icon: const Icon(Icons.arrow_back),
+                      ),
                     TextButton(
                       onPressed: () => context.go('/'),
                       child: const Text.rich(
@@ -127,6 +142,7 @@ class ScaffoldWithSidebar extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
+                    const PortfolioAssistantButton(),
                     if (desktop) ...[
                       for (final item in _items)
                         Padding(

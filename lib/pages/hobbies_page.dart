@@ -33,7 +33,9 @@ class HobbiesPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SectionHeading(
-                    label: 'HOBBIES', title: 'Beyond\nthe screen.'),
+                    label: 'HOBBIES',
+                    title: 'Hobbies',
+                    subtitle: 'Beyond the screen.'),
                 const SizedBox(height: 56),
                 if (hobbies.isEmpty)
                   const ContentState()

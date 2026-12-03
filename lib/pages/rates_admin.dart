@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/rates_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_page_wrapper.dart';
+import '../theme/portfolio_ux.dart';
 
 class RatesAdminTab extends StatefulWidget {
   const RatesAdminTab({super.key});
@@ -32,8 +33,9 @@ class _RatesAdminTabState extends State<RatesAdminTab> {
                       onPressed: () => Navigator.pop(c, false),
                       child: const Text('Cancel')),
                   FilledButton(
+                      style: PortfolioUx.destructiveStyle(),
                       onPressed: () => Navigator.pop(c, true),
-                      child: const Text('Remove'))
+                      child: const Text('Remove package'))
                 ]));
     if (!mounted || yes != true) return;
     setState(() => _deleting = true);
@@ -167,13 +169,14 @@ class _RateEditorState extends State<_RateEditor> {
   Widget _field(TextEditingController c, String label, int limit,
           {int lines = 1, String? hint}) =>
       Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.only(bottom: PortfolioUx.fieldGap),
           child: TextFormField(
               controller: c,
               enabled: !_saving,
               maxLength: limit,
               maxLines: lines,
               decoration: InputDecoration(labelText: label, hintText: hint),
+              autovalidateMode: AutovalidateMode.onUnfocus,
               validator: (v) => v == null || v.trim().isEmpty
                   ? 'Required'
                   : v.trim().length > limit
@@ -195,7 +198,15 @@ class _RateEditorState extends State<_RateEditor> {
               description: _description.text.trim(),
               order: int.parse(_order.text.trim())),
           editing: widget.entry != null);
-      if (mounted) Navigator.pop(context);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Row(children: [
+          Icon(Icons.check_circle_outline, color: PortfolioUx.success),
+          SizedBox(width: 8),
+          Expanded(child: Text('Package saved'))
+        ])));
+        Navigator.pop(context);
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -243,6 +254,7 @@ class _RateEditorState extends State<_RateEditor> {
                         keyboardType: TextInputType.number,
                         decoration:
                             const InputDecoration(labelText: 'Display order'),
+                        autovalidateMode: AutovalidateMode.onUnfocus,
                         validator: (v) {
                           final n = int.tryParse(v?.trim() ?? '');
                           return n == null || n < 0 || n > 9999

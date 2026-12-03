@@ -30,7 +30,9 @@ class ProjectsPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SectionHeading(
-                    label: 'PROJECTS', title: 'Things I\'ve\nbuilt.'),
+                    label: 'PROJECTS',
+                    title: 'Projects',
+                    subtitle: 'Things I\'ve built.'),
                 const SizedBox(height: 56),
                 if (allProjects.isEmpty) const ContentState(),
                 ...allProjects.asMap().entries.map(

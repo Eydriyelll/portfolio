@@ -38,7 +38,7 @@ class PhotographyPage extends StatelessWidget {
                         )).animate().fadeIn(duration: 500.ms),
                     const SizedBox(height: 12),
                     Text(
-                      'Through\nthe lens.',
+                      'Photography',
                       style: Theme.of(context).textTheme.displaySmall?.copyWith(
                           fontSize: PortfolioLayout.headingSize(context)),
                     )

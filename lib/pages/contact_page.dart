@@ -8,6 +8,7 @@ import '../services/email_service_stub.dart'
     if (dart.library.js_interop) '../services/email_service.dart';
 import '../widgets/animated_page_wrapper.dart';
 import '../widgets/portfolio_layout.dart';
+import '../theme/portfolio_ux.dart';
 
 class ContactPage extends StatelessWidget {
   final String? initialService, initialPackage;
@@ -72,7 +73,7 @@ class ContactPage extends StatelessWidget {
               children: [
                 const SectionHeading(
                   label: 'CONTACT',
-                  title: 'Let\'s work\ntogether.',
+                  title: 'Contact',
                   subtitle:
                       'Have a project in mind, or just want to say hi? Reach out anytime.',
                 ),
@@ -323,11 +324,13 @@ class _MessageFormState extends State<_MessageForm> {
     final msg = _msgCtrl.text.trim();
 
     if (name.isEmpty || email.isEmpty || msg.isEmpty) {
-      setState(() => _result = 'err:Please fill in all required fields.');
+      setState(
+          () => _result = 'err:Enter your name, email address and message.');
       return;
     }
     if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
-      setState(() => _result = 'err:Please enter a valid email address.');
+      setState(
+          () => _result = 'err:Enter an email address like name@example.com.');
       return;
     }
 
@@ -357,7 +360,8 @@ class _MessageFormState extends State<_MessageForm> {
     } else {
       setState(() {
         _sending = false;
-        _result = 'err:$err';
+        _result =
+            'err:Could not send your inquiry. Check your connection and try again, or contact me by email.';
       });
     }
   }
@@ -382,7 +386,7 @@ class _MessageFormState extends State<_MessageForm> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // Header
-        Text('Send me a message',
+        Text('Send an inquiry',
                 style: Theme.of(context).textTheme.headlineMedium)
             .animate()
             .fadeIn(delay: 450.ms, duration: 500.ms),
@@ -406,12 +410,12 @@ class _MessageFormState extends State<_MessageForm> {
         widget.isMobile
             ? Column(children: [
                 _FormField(
-                    label: 'Your Name *',
+                    label: 'Full name *',
                     controller: _nameCtrl,
                     hint: 'e.g. Juan dela Cruz'),
                 const SizedBox(height: 16),
                 _FormField(
-                    label: 'Email Address *',
+                    label: 'Email address *',
                     controller: _emailCtrl,
                     hint: 'you@email.com',
                     keyboardType: TextInputType.emailAddress),
@@ -419,29 +423,29 @@ class _MessageFormState extends State<_MessageForm> {
             : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
                     child: _FormField(
-                        label: 'Your Name *',
+                        label: 'Full name *',
                         controller: _nameCtrl,
                         hint: 'e.g. Juan dela Cruz')),
                 const SizedBox(width: 16),
                 Expanded(
                     child: _FormField(
-                        label: 'Email Address *',
+                        label: 'Email address *',
                         controller: _emailCtrl,
                         hint: 'you@email.com',
                         keyboardType: TextInputType.emailAddress)),
               ]),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: PortfolioUx.fieldGap),
 
         // Service
-        const _FormLabel('Service Interested In'),
+        const _FormLabel('Service (optional)'),
         const SizedBox(height: 6),
         _ServiceDropdown(
             value: _service.isEmpty ? null : _service,
             services: _services,
             onChanged: (v) => setState(() => _service = v ?? '')),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: PortfolioUx.fieldGap),
 
         // Message
         _FormField(
@@ -450,7 +454,7 @@ class _MessageFormState extends State<_MessageForm> {
             hint: 'Tell me about your project or inquiry...',
             maxLines: 5),
 
-        const SizedBox(height: 28),
+        const SizedBox(height: PortfolioUx.section),
 
         // Result banner
         if (_result != null) ...[
@@ -479,54 +483,35 @@ class _MessageFormState extends State<_MessageForm> {
                       : const Color(0xFFFF5555)),
               const SizedBox(width: 10),
               Expanded(
-                  child: Text(
-                _result == 'ok'
-                    ? 'Message sent! I\'ll get back to you soon. ✓'
-                    : _result!.replaceFirst('err:', ''),
-                style: TextStyle(
-                    fontSize: 13,
-                    color: _result == 'ok'
-                        ? const Color(0xFF4ADE80)
-                        : const Color(0xFFFF5555)),
-              )),
+                  child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _result == 'ok'
+                            ? 'Inquiry sent. I’ll get back to you soon.'
+                            : _result!.replaceFirst('err:', ''),
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: _result == 'ok'
+                                ? const Color(0xFF4ADE80)
+                                : const Color(0xFFFF5555)),
+                      ))),
             ]),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: PortfolioUx.fieldGap),
         ],
 
         // Send button
         SizedBox(
           width: double.infinity,
-          child: Material(
-            color: _sending ? AppTheme.card : AppTheme.accent,
-            borderRadius: BorderRadius.circular(14),
-            child: InkWell(
-              onTap: _sending ? null : _send,
-              borderRadius: BorderRadius.circular(14),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child:
-                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  if (_sending)
-                    const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 1.5, color: AppTheme.grey))
-                  else
-                    const Icon(Icons.send_outlined,
-                        size: 16, color: AppTheme.black),
-                  const SizedBox(width: 10),
-                  Text(
-                    _sending ? 'Sending…' : 'Send Message',
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _sending ? AppTheme.grey : AppTheme.black),
-                  ),
-                ]),
-              ),
-            ),
+          child: FilledButton.icon(
+            onPressed: _sending ? null : _send,
+            icon: _sending
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 1.5))
+                : const Icon(Icons.send_outlined, size: 18),
+            label: Text(_sending ? 'Sending…' : 'Send inquiry'),
           ),
         ).animate().fadeIn(delay: 600.ms, duration: 500.ms),
       ]),
@@ -556,28 +541,45 @@ class _FormField extends StatelessWidget {
   Widget build(BuildContext context) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _FormLabel(label),
-        const SizedBox(height: 6),
-        TextField(
+        const SizedBox(height: PortfolioUx.tight),
+        TextFormField(
           controller: controller,
+          autovalidateMode: AutovalidateMode.onUnfocus,
+          autofillHints: keyboardType == TextInputType.emailAddress
+              ? const [AutofillHints.email]
+              : maxLines == 1
+                  ? const [AutofillHints.name]
+                  : null,
+          validator: (value) {
+            final input = value?.trim() ?? '';
+            if (input.isEmpty) {
+              return null; // Required fields are checked on submit.
+            }
+            if (keyboardType == TextInputType.emailAddress &&
+                !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(input)) {
+              return 'Enter an email like name@example.com';
+            }
+            return null;
+          },
           maxLines: maxLines,
           keyboardType: keyboardType,
-          style: const TextStyle(color: AppTheme.white, fontSize: 14),
+          style: const TextStyle(color: AppTheme.white, fontSize: 16),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(color: AppTheme.greyDark, fontSize: 14),
+            hintStyle: const TextStyle(color: AppTheme.greyDark, fontSize: 16),
             filled: true,
             fillColor: AppTheme.black,
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppTheme.border)),
+                borderSide: const BorderSide(color: PortfolioUx.fieldBorder)),
             enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppTheme.border)),
+                borderSide: const BorderSide(color: PortfolioUx.fieldBorder)),
             focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppTheme.white)),
+                borderSide: const BorderSide(color: AppTheme.accent, width: 2)),
           ),
         ),
       ]);

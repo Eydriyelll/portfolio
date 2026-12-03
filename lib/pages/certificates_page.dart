@@ -37,7 +37,8 @@ class CertificatesPage extends StatelessWidget {
               children: [
                 const SectionHeading(
                   label: 'CERTIFICATES',
-                  title: 'Recognition &\nachievements.',
+                  title: 'Certificates',
+                  subtitle: 'Recognition & achievements.',
                 ),
                 const SizedBox(height: 8),
                 Text(

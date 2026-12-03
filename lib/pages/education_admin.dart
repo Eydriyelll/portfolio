@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/firebase_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_page_wrapper.dart';
+import '../theme/portfolio_ux.dart';
 
 class EducationAdminTab extends StatelessWidget {
   const EducationAdminTab({super.key});
@@ -22,8 +23,9 @@ class EducationAdminTab extends StatelessWidget {
                       onPressed: () => Navigator.pop(c, false),
                       child: const Text('Cancel')),
                   FilledButton(
+                      style: PortfolioUx.destructiveStyle(),
                       onPressed: () => Navigator.pop(c, true),
-                      child: const Text('Remove'))
+                      child: const Text('Remove education'))
                 ]));
     if (confirmed != true || entry.docId == null) return;
     final error = await FirebaseService.removeEducation(entry.docId!);
@@ -130,18 +132,21 @@ class _EducationDialogState extends State<_EducationDialog> {
 
   String? _year(String? v) {
     final n = int.tryParse(v ?? '');
-    return n == null || n < 1900 || n > 2100 ? 'Enter a valid year' : null;
+    return n == null || n < 1900 || n > 2100
+        ? 'Enter a year from 1900 to 2100'
+        : null;
   }
 
   Widget _field(TextEditingController c, String label,
           {bool year = false, bool enabled = true}) =>
       Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.only(bottom: PortfolioUx.fieldGap),
           child: TextFormField(
               controller: c,
               enabled: enabled,
               decoration: InputDecoration(labelText: label),
               keyboardType: year ? TextInputType.number : TextInputType.text,
+              autovalidateMode: AutovalidateMode.onUnfocus,
               validator: (v) => !enabled
                   ? null
                   : year
@@ -170,6 +175,12 @@ class _EducationDialogState extends State<_EducationDialog> {
         endYear: b));
     if (!mounted) return;
     if (result == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Row(children: [
+        Icon(Icons.check_circle_outline, color: PortfolioUx.success),
+        SizedBox(width: 8),
+        Expanded(child: Text('Education saved'))
+      ])));
       Navigator.pop(context);
     } else {
       setState(() {

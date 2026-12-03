@@ -16,6 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/cloudinary_service.dart';
 import '../services/firebase_service.dart';
 import '../theme/app_theme.dart';
+import '../theme/portfolio_ux.dart';
 
 // A UID is public configuration, not an authorization secret. Firestore rules
 // must independently enforce the same UID before production deployment.
@@ -379,9 +380,28 @@ class _PhotosTabState extends State<_PhotosTab> {
     if (done > 0) _snack('$done photo${done > 1 ? 's' : ''} uploaded!');
   }
 
-  void _snack(String msg, {bool isError = false}) =>
+  void _snack(String msg, {bool isError = false, bool isSuccess = false}) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(msg, style: const TextStyle(color: AppTheme.white)),
+          content: Semantics(
+              liveRegion: true,
+              child: Row(children: [
+                Icon(
+                    isError
+                        ? Icons.error_outline
+                        : isSuccess
+                            ? Icons.check_circle_outline
+                            : Icons.info_outline,
+                    color: isError
+                        ? PortfolioUx.error
+                        : isSuccess
+                            ? PortfolioUx.success
+                            : PortfolioUx.information,
+                    size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Text(msg,
+                        style: const TextStyle(color: AppTheme.white)))
+              ])),
           backgroundColor: AppTheme.surface,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
@@ -443,8 +463,18 @@ class _PhotosTabState extends State<_PhotosTab> {
                                       message: 'Remove this photo?')) ??
                               false;
                           if (ok) {
-                            await FirebaseService.removePhoto(photos[i].docId!);
-                            _snack('Removed.');
+                            final removeError =
+                                await FirebaseService.removePhoto(
+                                    photos[i].docId!);
+                            if (!mounted) {
+                              return;
+                            }
+                            if (removeError == null) {
+                              _snack('Entry removed', isSuccess: true);
+                            } else {
+                              _snack('Could not remove entry. Try again.',
+                                  isError: true);
+                            }
                           }
                         }));
               }),
@@ -605,7 +635,6 @@ class _ProfileTabState extends State<_ProfileTab> {
                                   ? 'Uploading…'
                                   : 'Choose & Upload Photo',
                               style: TextStyle(
-                                  fontFamily: 'SpaceGrotesk',
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                   color: _uploading
@@ -653,9 +682,28 @@ class _SkillsTabState extends State<_SkillsTab> {
   ];
   SkillEntry? _editing;
 
-  void _snack(String msg, {bool isError = false}) =>
+  void _snack(String msg, {bool isError = false, bool isSuccess = false}) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(msg, style: const TextStyle(color: AppTheme.white)),
+          content: Semantics(
+              liveRegion: true,
+              child: Row(children: [
+                Icon(
+                    isError
+                        ? Icons.error_outline
+                        : isSuccess
+                            ? Icons.check_circle_outline
+                            : Icons.info_outline,
+                    color: isError
+                        ? PortfolioUx.error
+                        : isSuccess
+                            ? PortfolioUx.success
+                            : PortfolioUx.information,
+                    size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Text(msg,
+                        style: const TextStyle(color: AppTheme.white)))
+              ])),
           backgroundColor: AppTheme.surface,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
@@ -678,7 +726,7 @@ class _SkillsTabState extends State<_SkillsTab> {
         return;
       }
       setState(() => _editing = null);
-      _snack('Skill updated!');
+      _snack('Skill updated', isSuccess: true);
     } else {
       final err = await FirebaseService.addSkill(
           SkillEntry(name: name, category: _category));
@@ -686,7 +734,7 @@ class _SkillsTabState extends State<_SkillsTab> {
         _snack('Error: $err', isError: true);
         return;
       }
-      _snack('Skill added!');
+      _snack('Skill added', isSuccess: true);
     }
     _nameCtrl.clear();
   }
@@ -764,8 +812,18 @@ class _SkillsTabState extends State<_SkillsTab> {
                                             message: 'Remove "${s.name}"?')) ??
                                     false;
                                 if (ok) {
-                                  await FirebaseService.removeSkill(s.docId!);
-                                  _snack('Removed.');
+                                  final removeError =
+                                      await FirebaseService.removeSkill(
+                                          s.docId!);
+                                  if (!mounted) {
+                                    return;
+                                  }
+                                  if (removeError == null) {
+                                    _snack('Entry removed', isSuccess: true);
+                                  } else {
+                                    _snack('Could not remove entry. Try again.',
+                                        isError: true);
+                                  }
                                 }
                               },
                             ))
@@ -794,9 +852,28 @@ class _CertsTabState extends State<_CertsTab> {
   bool _saving = false;
   CertEntry? _editing;
 
-  void _snack(String msg, {bool isError = false}) =>
+  void _snack(String msg, {bool isError = false, bool isSuccess = false}) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(msg, style: const TextStyle(color: AppTheme.white)),
+          content: Semantics(
+              liveRegion: true,
+              child: Row(children: [
+                Icon(
+                    isError
+                        ? Icons.error_outline
+                        : isSuccess
+                            ? Icons.check_circle_outline
+                            : Icons.info_outline,
+                    color: isError
+                        ? PortfolioUx.error
+                        : isSuccess
+                            ? PortfolioUx.success
+                            : PortfolioUx.information,
+                    size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Text(msg,
+                        style: const TextStyle(color: AppTheme.white)))
+              ])),
           backgroundColor: AppTheme.surface,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
@@ -853,7 +930,7 @@ class _CertsTabState extends State<_CertsTab> {
           CertEntry(name: name, issuer: issuer, imageUrl: imageUrl));
       if (err == null) {
         setState(() => _editing = null);
-        _snack('Certificate updated!');
+        _snack('Certificate updated', isSuccess: true);
       }
     } else {
       err = await FirebaseService.addCert(
@@ -1015,8 +1092,18 @@ class _CertsTabState extends State<_CertsTab> {
                                             message: 'Remove "${c.name}"?')) ??
                                     false;
                                 if (ok) {
-                                  await FirebaseService.removeCert(c.docId!);
-                                  _snack('Removed.');
+                                  final removeError =
+                                      await FirebaseService.removeCert(
+                                          c.docId!);
+                                  if (!mounted) {
+                                    return;
+                                  }
+                                  if (removeError == null) {
+                                    _snack('Entry removed', isSuccess: true);
+                                  } else {
+                                    _snack('Could not remove entry. Try again.',
+                                        isError: true);
+                                  }
                                 }
                               },
                             ))
@@ -1044,9 +1131,28 @@ class _ProjectsTabState extends State<_ProjectsTab> {
   String _status = 'Live';
   ProjectEntry? _editing;
 
-  void _snack(String msg, {bool isError = false}) =>
+  void _snack(String msg, {bool isError = false, bool isSuccess = false}) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(msg, style: const TextStyle(color: AppTheme.white)),
+          content: Semantics(
+              liveRegion: true,
+              child: Row(children: [
+                Icon(
+                    isError
+                        ? Icons.error_outline
+                        : isSuccess
+                            ? Icons.check_circle_outline
+                            : Icons.info_outline,
+                    color: isError
+                        ? PortfolioUx.error
+                        : isSuccess
+                            ? PortfolioUx.success
+                            : PortfolioUx.information,
+                    size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Text(msg,
+                        style: const TextStyle(color: AppTheme.white)))
+              ])),
           backgroundColor: AppTheme.surface,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
@@ -1081,11 +1187,11 @@ class _ProjectsTabState extends State<_ProjectsTab> {
       err = await FirebaseService.updateProject(_editing!.docId!, p);
       if (err == null) {
         setState(() => _editing = null);
-        _snack('Project updated!');
+        _snack('Project updated', isSuccess: true);
       }
     } else {
       err = await FirebaseService.addProject(p);
-      if (err == null) _snack('Project added!');
+      if (err == null) _snack('Project added', isSuccess: true);
     }
     if (err != null) {
       _snack('Error: $err', isError: true);
@@ -1189,8 +1295,18 @@ class _ProjectsTabState extends State<_ProjectsTab> {
                                             message: 'Remove "${p.name}"?')) ??
                                     false;
                                 if (ok) {
-                                  await FirebaseService.removeProject(p.docId!);
-                                  _snack('Removed.');
+                                  final removeError =
+                                      await FirebaseService.removeProject(
+                                          p.docId!);
+                                  if (!mounted) {
+                                    return;
+                                  }
+                                  if (removeError == null) {
+                                    _snack('Entry removed', isSuccess: true);
+                                  } else {
+                                    _snack('Could not remove entry. Try again.',
+                                        isError: true);
+                                  }
                                 }
                               },
                             ))
@@ -1217,9 +1333,28 @@ class _DesignsTabState extends State<_DesignsTab> {
   String? _pickedName;
   bool _uploading = false;
 
-  void _snack(String msg, {bool isError = false}) =>
+  void _snack(String msg, {bool isError = false, bool isSuccess = false}) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(msg, style: const TextStyle(color: AppTheme.white)),
+          content: Semantics(
+              liveRegion: true,
+              child: Row(children: [
+                Icon(
+                    isError
+                        ? Icons.error_outline
+                        : isSuccess
+                            ? Icons.check_circle_outline
+                            : Icons.info_outline,
+                    color: isError
+                        ? PortfolioUx.error
+                        : isSuccess
+                            ? PortfolioUx.success
+                            : PortfolioUx.information,
+                    size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Text(msg,
+                        style: const TextStyle(color: AppTheme.white)))
+              ])),
           backgroundColor: AppTheme.surface,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
@@ -1302,7 +1437,7 @@ class _DesignsTabState extends State<_DesignsTab> {
       _snack('Error: $err', isError: true);
       return;
     }
-    _snack('Design uploaded!');
+    _snack('Design uploaded', isSuccess: true);
   }
 
   @override
@@ -1373,8 +1508,18 @@ class _DesignsTabState extends State<_DesignsTab> {
                                             message: 'Remove "${d.title}"?')) ??
                                     false;
                                 if (ok) {
-                                  await FirebaseService.removeDesign(d.docId!);
-                                  _snack('Removed.');
+                                  final removeError =
+                                      await FirebaseService.removeDesign(
+                                          d.docId!);
+                                  if (!mounted) {
+                                    return;
+                                  }
+                                  if (removeError == null) {
+                                    _snack('Entry removed', isSuccess: true);
+                                  } else {
+                                    _snack('Could not remove entry. Try again.',
+                                        isError: true);
+                                  }
                                 }
                               },
                             ))
@@ -1399,9 +1544,28 @@ class _HobbiesTabState extends State<_HobbiesTab> {
       _descCtrl = TextEditingController();
   HobbyEntry? _editing;
 
-  void _snack(String msg, {bool isError = false}) =>
+  void _snack(String msg, {bool isError = false, bool isSuccess = false}) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(msg, style: const TextStyle(color: AppTheme.white)),
+          content: Semantics(
+              liveRegion: true,
+              child: Row(children: [
+                Icon(
+                    isError
+                        ? Icons.error_outline
+                        : isSuccess
+                            ? Icons.check_circle_outline
+                            : Icons.info_outline,
+                    color: isError
+                        ? PortfolioUx.error
+                        : isSuccess
+                            ? PortfolioUx.success
+                            : PortfolioUx.information,
+                    size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Text(msg,
+                        style: const TextStyle(color: AppTheme.white)))
+              ])),
           backgroundColor: AppTheme.surface,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
@@ -1424,12 +1588,12 @@ class _HobbiesTabState extends State<_HobbiesTab> {
               name: name, desc: _descCtrl.text.trim(), order: _editing!.order));
       if (err == null) {
         setState(() => _editing = null);
-        _snack('Hobby updated!');
+        _snack('Hobby updated', isSuccess: true);
       }
     } else {
       err = await FirebaseService.addHobby(
           HobbyEntry(name: name, desc: _descCtrl.text.trim()));
-      if (err == null) _snack('Hobby added!');
+      if (err == null) _snack('Hobby added', isSuccess: true);
     }
     if (err != null) {
       _snack('Error: $err', isError: true);
@@ -1504,8 +1668,18 @@ class _HobbiesTabState extends State<_HobbiesTab> {
                                             message: 'Remove "${h.name}"?')) ??
                                     false;
                                 if (ok) {
-                                  await FirebaseService.removeHobby(h.docId!);
-                                  _snack('Removed.');
+                                  final removeError =
+                                      await FirebaseService.removeHobby(
+                                          h.docId!);
+                                  if (!mounted) {
+                                    return;
+                                  }
+                                  if (removeError == null) {
+                                    _snack('Entry removed', isSuccess: true);
+                                  } else {
+                                    _snack('Could not remove entry. Try again.',
+                                        isError: true);
+                                  }
                                 }
                               },
                             ))
@@ -1576,9 +1750,28 @@ class _FaqsTabState extends State<_FaqsTab> {
   final _orderCtrl = TextEditingController(text: '99');
   FaqEntry? _editing;
 
-  void _snack(String msg, {bool isError = false}) =>
+  void _snack(String msg, {bool isError = false, bool isSuccess = false}) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(msg, style: const TextStyle(color: AppTheme.white)),
+        content: Semantics(
+            liveRegion: true,
+            child: Row(children: [
+              Icon(
+                  isError
+                      ? Icons.error_outline
+                      : isSuccess
+                          ? Icons.check_circle_outline
+                          : Icons.info_outline,
+                  color: isError
+                      ? PortfolioUx.error
+                      : isSuccess
+                          ? PortfolioUx.success
+                          : PortfolioUx.information,
+                  size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                  child:
+                      Text(msg, style: const TextStyle(color: AppTheme.white)))
+            ])),
         backgroundColor: AppTheme.surface,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
@@ -1601,12 +1794,12 @@ class _FaqsTabState extends State<_FaqsTab> {
           FaqEntry(question: question, answer: answer, order: order));
       if (err == null) {
         setState(() => _editing = null);
-        _snack('FAQ updated!');
+        _snack('FAQ updated', isSuccess: true);
       }
     } else {
       err = await FirebaseService.addFaq(
           FaqEntry(question: question, answer: answer, order: order));
-      if (err == null) _snack('FAQ added!');
+      if (err == null) _snack('FAQ added', isSuccess: true);
     }
     if (err != null) {
       _snack('Error: $err', isError: true);
@@ -1834,7 +2027,6 @@ class _SectionTitle extends StatelessWidget {
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title,
             style: const TextStyle(
-                fontFamily: 'SpaceGrotesk',
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.white)),
@@ -1852,10 +2044,10 @@ class _FieldLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(label,
           style: const TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: AppTheme.grey,
-              letterSpacing: 1)));
+              letterSpacing: .3)));
 }
 
 class _StyledTextField extends StatelessWidget {
@@ -1868,7 +2060,7 @@ class _StyledTextField extends StatelessWidget {
   Widget build(BuildContext context) => TextField(
       controller: controller,
       maxLines: maxLines,
-      style: const TextStyle(color: AppTheme.white, fontSize: 14),
+      style: const TextStyle(color: AppTheme.white, fontSize: 16),
       decoration: InputDecoration(
           hintText: hint,
           hintStyle: const TextStyle(color: AppTheme.greyDark),
@@ -1878,13 +2070,13 @@ class _StyledTextField extends StatelessWidget {
               const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppTheme.border)),
+              borderSide: const BorderSide(color: PortfolioUx.fieldBorder)),
           enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppTheme.border)),
+              borderSide: const BorderSide(color: PortfolioUx.fieldBorder)),
           focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppTheme.white))));
+              borderSide: const BorderSide(color: AppTheme.accent, width: 2))));
 }
 
 class _ChoiceChip extends StatelessWidget {
@@ -1920,31 +2112,16 @@ class _SaveButton extends StatelessWidget {
   const _SaveButton(
       {required this.label, required this.onTap, this.loading = false});
   @override
-  Widget build(BuildContext context) => Material(
-      color: loading || onTap == null ? AppTheme.border : AppTheme.accent,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (loading)
-                  const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 1.5, color: AppTheme.grey))
-                else
-                  const Icon(Icons.check, size: 15, color: AppTheme.black),
-                const SizedBox(width: 7),
-                Text(loading ? 'Saving…' : label,
-                    style: TextStyle(
-                        fontFamily: 'SpaceGrotesk',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: loading ? AppTheme.grey : AppTheme.black)),
-              ]))));
+  Widget build(BuildContext context) => FilledButton.icon(
+        onPressed: loading ? null : onTap,
+        icon: loading
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 1.5))
+            : const Icon(Icons.check, size: 18),
+        label: Text(loading ? 'Saving…' : label),
+      );
 }
 
 class _EditingBanner extends StatelessWidget {
@@ -2062,22 +2239,26 @@ class _ConfirmDialog extends StatelessWidget {
   const _ConfirmDialog({required this.message});
   @override
   Widget build(BuildContext context) => AlertDialog(
-          backgroundColor: AppTheme.surface,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: const BorderSide(color: AppTheme.border)),
-          content: Text(message,
-              style: const TextStyle(color: AppTheme.grey, fontSize: 13)),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel',
-                    style: TextStyle(color: AppTheme.grey))),
-            TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Remove',
-                    style: TextStyle(color: Color(0xFFFF5555)))),
-          ]);
+        backgroundColor: AppTheme.card,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: AppTheme.border)),
+        icon: const Icon(Icons.warning_amber_rounded, color: PortfolioUx.error),
+        title: Text(message),
+        content: const Text(
+            'This removes the selected entry. Check your selection before continuing.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              style: PortfolioUx.destructiveStyle(),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(message.startsWith('Delete')
+                  ? 'Delete message'
+                  : 'Remove entry')),
+        ],
+      );
 }
 
 class _ManagePhotoCard extends StatefulWidget {
@@ -2180,7 +2361,6 @@ class _DropZoneState extends State<_DropZone> {
                             ? 'Uploading…'
                             : 'Click to select photos',
                         style: TextStyle(
-                            fontFamily: 'SpaceGrotesk',
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                             color: _hovered ? AppTheme.white : AppTheme.grey)),

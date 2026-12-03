@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'portfolio_ux.dart';
 
 class AppTheme {
   static const Color black = Color(0xFF000000);
@@ -11,7 +12,9 @@ class AppTheme {
   static const Color greyDark = Color(0xFF949494);
   static const Color accent = Color(0xFFFE5101);
 
-  static ThemeData get dark {
+  static ThemeData get dark => PortfolioUx.refineTheme(_baseDark);
+
+  static ThemeData get _baseDark {
     return ThemeData(
       brightness: Brightness.dark,
       scaffoldBackgroundColor: black,

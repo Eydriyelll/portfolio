@@ -36,7 +36,9 @@ class SkillsPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SectionHeading(
-                    label: 'SKILLS', title: 'What I\nwork with.'),
+                    label: 'SKILLS',
+                    title: 'Skills',
+                    subtitle: 'What I work with.'),
                 const SizedBox(height: 56),
                 if (allSkills.isEmpty) const ContentState(),
                 ...grouped.entries.toList().asMap().entries.map((outer) {
